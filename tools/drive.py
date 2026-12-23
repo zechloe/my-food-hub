@@ -135,13 +135,15 @@ assert abs(p.js("R.dur") - json.loads(before)[0]) < .2, "recording over changed 
 p.js("resumeRec()"); time.sleep(3)
 
 # Pause, Resume and Stop in the notification, with the app in the background
+def title():
+    return sh("dumpsys notification --noredact | grep 'android.title='")
 def press(what):
     print(what, sh("su 0 am start-foreground-service -n %s/.RecordService -a %s" % (A, what)).replace("\n", " "))
     time.sleep(2)
 sh("input keyevent HOME"); time.sleep(1)
-press("pause"); assert "Paused at" in note(), note()
-press("resume"); assert "Recording)" in note(), note()
-press("stop"); assert "Stopped at" in note(), note()
+press("pause"); assert "Paused at" in title(), title()
+press("resume"); assert "(Recording)" in title(), title()
+press("stop"); assert "Stopped at" in title(), title()
 sh("am start -n %s/.MainActivity" % A); time.sleep(3)
 p = main_page()
 assert p.js("cur().s") == "save", p.js("cur().s")
