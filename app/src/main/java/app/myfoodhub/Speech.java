@@ -259,9 +259,7 @@ final class Speech extends Thread {
                 all.to = r.dur;
                 r.runs.add(all);
                 begin(r, all);
-                while (listen()) {
-                    if (Rec.now != null && Rec.now.on) Thread.yield();
-                }
+                while (run != null) listen();
                 r.again = false;
             }
             r.words.dropEndPauses();
