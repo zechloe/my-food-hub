@@ -58,6 +58,7 @@ public class RecordService extends Service {
     public int onStartCommand(Intent i, int flags, int startId) {
         String a = i == null ? null : i.getAction();
         Rec r = Rec.now;
+        if (BuildConfig.DEBUG) android.util.Log.i("MyFoodHub", "service " + a + ", recording " + (r != null && r.on));
         if (r != null && "pause".equals(a)) r.pause(this);
         else if (r != null && "resume".equals(a)) {
             stopped = false;

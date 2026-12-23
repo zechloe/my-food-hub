@@ -139,7 +139,9 @@ def title():
     return sh("dumpsys notification --noredact | grep 'android.title='")
 def press(what):
     print(what, sh("su 0 am start-foreground-service -n %s/.RecordService -a %s" % (A, what)).replace("\n", " "))
-    time.sleep(2)
+    for _ in range(8):
+        time.sleep(1)
+        print("  ", title().split("\n")[0].strip(), files().split("\n")[1:2])
 sh("input keyevent HOME"); time.sleep(1)
 press("pause"); assert "Paused at" in title(), title()
 press("resume"); assert "(Recording)" in title(), title()
