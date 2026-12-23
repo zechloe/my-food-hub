@@ -235,13 +235,16 @@ final class Speech extends Thread {
         f.seek(Rec.HEAD + heard * 2);
         float[] x = new float[raw.length / 2 + Rec.RATE / 5];
         for (int k = 0; k < raw.length / 2; k++) x[k] = (short) ((raw[k * 2] & 255) | raw[k * 2 + 1] << 8) / 32768f;
+        long began = System.currentTimeMillis();
+        double behind = Rec.sec(runOf.pos - to);
         OfflineStream st = model.createStream();
         try {
             st.acceptWaveform(x, Rec.RATE);
             model.decode(st);
             OfflineRecognizerResult t = model.getResult(st);
             Words.Line l = Words.fromPieces(t.getText(), t.getTokens(), t.getTimestamps(), Rec.sec(from), Rec.sec(b));
-            log(Rec.sec(from) + " to " + Rec.sec(to) + (l == null ? ", nothing" : ", " + l.w.length + " words at " + l.t));
+            log(Rec.sec(from) + " to " + Rec.sec(to) + (l == null ? ", nothing" : ", " + l.w.length + " words at " + l.t)
+                    + ", started " + behind + " s behind, took " + (System.currentTimeMillis() - began) + " ms");
             if (l != null) runOf.words.add(l.t, l.e, l.x, l.w);
         } finally {
             st.release();
