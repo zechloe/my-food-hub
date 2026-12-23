@@ -197,6 +197,7 @@ final class Speech extends Thread {
             to = run.to;
         }
         end = to >= 0 ? to : runOf.pos;
+        if (to < 0 && heard >= end) return false;
         try (RandomAccessFile f = new RandomAccessFile(runOf.sound, "r")) {
             f.seek(Rec.HEAD + heard * 2);
             for (int i = 0; heard < end && i < 100; i++) {

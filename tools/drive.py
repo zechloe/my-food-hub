@@ -134,6 +134,20 @@ print("recorded over", p.js("JSON.stringify([R.pos,R.dur,R.lines])"))
 assert abs(p.js("R.dur") - json.loads(before)[0]) < .2, "recording over changed the length"
 p.js("resumeRec()"); time.sleep(3)
 
+# Pause, Resume and Stop in the notification, with the app in the background
+def press(what):
+    print(what, sh("su 0 am start-foreground-service -n %s/.RecordService -a %s" % (A, what)).replace("\n", " "))
+    time.sleep(2)
+sh("input keyevent HOME"); time.sleep(1)
+press("pause"); assert "Paused at" in note(), note()
+press("resume"); assert "Recording)" in note(), note()
+press("stop"); assert "Stopped at" in note(), note()
+sh("am start -n %s/.MainActivity" % A); time.sleep(3)
+p = main_page()
+assert p.js("cur().s") == "save", p.js("cur().s")
+p.js("A.keepRec()"); time.sleep(2)
+assert p.js("R.st+cur().s") == "recrec"
+
 # the app is killed in the middle: the recording is still there
 dur = p.js("R.dur")
 sh("run-as %s kill -9 $(pidof %s)" % (A, A)); time.sleep(2)
@@ -183,6 +197,12 @@ assert p.js("S.E.length+','+S.E[0].title") == "2,Test Pasta"
 p.js("A.hub('wheel')"); shot("13-wheel")
 sh("input keyevent BACK"); time.sleep(1); assert p.js("cur().s") == "home"
 p.js("A.lkPal('Fig and Honey')"); shot("14-another-palette")
+# lists come in from a file
+p.js("""importLists(new File([JSON.stringify({inventory:[{item:'Test beans',location:'Pantry',quantity:'2 unopened cans'}],takeout:[],stores:['Test Store']})],'x.json'))""")
+time.sleep(1); p.js("A.ask(0)")
+assert p.js("foods().length+storesNow().join()") == "1Costco,Test Store"
+p.js("loadXL()"); time.sleep(2); assert p.js("typeof XLSX") == "object"
+p.js("A.hub('settings')"); shot("15-settings"); p.js("$('#view').scrollTop=9999"); shot("16-settings-end")
 # deleting for good removes the sound too
 p.js("S.E[0].recDel=Date.now();A.purge(S.E[0].id+'|rec');A.ask(0)"); time.sleep(1)
 assert i not in files(), "the sound should be deleted"
