@@ -85,7 +85,7 @@ function saveRec() {
 /* the phone has finished the words of a saved recording */
 function finish1(e) {
   const j = FH.recMeta(e.id), o = j && JSON.parse(j); if (!o) { delete e.busy; e.txWait = false; return; }
-  if (o.st === 'small' || o.st === 'done') { e.tx = o.tx; e.dur = Math.max(1, o.dur); delete e.busy; e.txWait = false; }
+  if (o.st === 'small' || o.st === 'done') { e.tx = o.tx.some(l => l.x) ? o.tx : []; e.dur = Math.max(1, o.dur); delete e.busy; e.txWait = false; }
   else if (S.sim.model === 1) { e.busy = 1; e.txWait = false; } else { delete e.busy; e.txWait = true; }
 }
 function finished() { S.E.filter(e => e.rec && (e.busy || e.txWait)).forEach(e => { finish1(e); redraw(e); }); }

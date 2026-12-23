@@ -116,7 +116,7 @@ final class Rec {
         String stopped = "";
         try (RandomAccessFile f = new RandomAccessFile(sound, "rw")) {
             if (f.length() < HEAD) f.write(header(0));
-            File t = new File(c.getExternalFilesDir(null), "test.wav");
+            File t = new File(c.getFilesDir(), "test.wav");
             if (BuildConfig.DEBUG && t.exists()) { // the automatic test plays a file instead of listening
                 test = new RandomAccessFile(t, "r");
                 test.seek(HEAD + pos * 2);

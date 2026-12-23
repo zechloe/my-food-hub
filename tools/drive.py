@@ -68,7 +68,9 @@ for x in ("RECORD_AUDIO", "POST_NOTIFICATIONS"):
 p.js("onShow();A.helloDone()")
 shot("02-home")
 print("version", p.js("FH.version()"), "free", p.js("freeNow()"))
-adb("push", "test.wav", "/sdcard/Android/data/%s/files/test.wav" % A)
+adb("push", "test.wav", "/data/local/tmp/test.wav")
+sh("chmod 644 /data/local/tmp/test.wav; run-as %s cp /data/local/tmp/test.wav files/test.wav" % A)
+assert "test.wav" in sh("run-as %s ls files" % A)
 
 # recording before the speech model is here: it waits, and is finished by itself later
 p.js("newSetup();N.making='first test';startRec()")
