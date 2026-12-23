@@ -21,6 +21,9 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Writes down what is said, on the phone and without internet. Follows a recording as it is made, and finishes saved ones. */
 final class Speech extends Thread {
@@ -34,6 +37,8 @@ final class Speech extends Thread {
     /** Saved recordings to finish. The recording itself is kept too when it has just been made, so it carries on where it was. */
     private static final Map<String, Rec> SAVED = new LinkedHashMap<>();
     static volatile Done listener;
+    private static final ExecutorService SMALL = Executors.newSingleThreadExecutor();
+    private static final AtomicInteger SHRINKING = new AtomicInteger();
     /** The part that finds speech starts a little late and ends a little early, so a bit more is taken on each side. */
     private static final int BEFORE = (int) (.45 * Rec.RATE), AFTER = (int) (.25 * Rec.RATE);
 
@@ -71,7 +76,7 @@ final class Speech extends Thread {
 
     static boolean busy() {
         synchronized (BELL) {
-            return !SAVED.isEmpty();
+            return !SAVED.isEmpty() || SHRINKING.get() > 0;
         }
     }
 
@@ -244,7 +249,7 @@ final class Speech extends Thread {
     private void saved(String id, Rec made) throws IOException {
         JSONObject o = Rec.read(c, id);
         if (o == null || "done".equals(o.optString("st"))) return;
-        Rec r = made != null ? made : Rec.open(c, id);
+        final Rec r = made != null ? made : Rec.open(c, id);
         if (r == null) {
             // the sound was already made small, and only the note about it is missing
             if (new File(Rec.dir(c), id + ".ogg").exists()) mark(id, o);
@@ -267,9 +272,26 @@ final class Speech extends Thread {
             Done d = listener;
             if (d != null) d.done(id);
         }
-        File ogg = new File(Rec.dir(c), id + ".ogg"), part = new File(Rec.dir(c), id + ".part");
-        if (Opus.encode(r.sound, part, r.dur) && part.renameTo(ogg)) {
-            mark(id, Rec.read(c, id));
+        SHRINKING.incrementAndGet();
+        SMALL.execute(() -> {
+            try {
+                shrink(r);
+            } finally {
+                SHRINKING.decrementAndGet();
+            }
+            Done d = listener;
+            if (d != null) d.done(id);
+            wake(c);
+        });
+    }
+
+    /** Making the file small has its own queue, so it never holds up the words of the next recording. */
+    private void shrink(Rec r) {
+        File ogg = new File(Rec.dir(c), r.id + ".ogg"), part = new File(Rec.dir(c), r.id + ".part");
+        JSONObject o = Rec.read(c, r.id);
+        if (o == null || !r.sound.exists()) return;
+        if (Opus.encode(r.sound, part, r.dur) && r.sound.exists() && part.renameTo(ogg)) {
+            mark(r.id, o);
             r.sound.delete();
         } else {
             part.delete(); // the full-size sound still plays, so nothing is lost

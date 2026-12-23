@@ -34,7 +34,10 @@ final class Opus {
             int track = -1;
             boolean fedAll = false;
             byte[] b = new byte[0];
+            int wrote = 0;
+            long moved = System.currentTimeMillis();
             while (true) {
+                if (System.currentTimeMillis() - moved > 15000) throw new IOException("stuck: fed " + fed + " of " + samples + ", wrote " + wrote);
                 if (!fedAll) {
                     int i = codec.dequeueInputBuffer(10000);
                     if (i >= 0) {
@@ -45,23 +48,28 @@ final class Opus {
                         in.put(b, 0, n);
                         long us = fed * 1000000 / Rec.RATE;
                         fed += n / 2;
+                        moved = System.currentTimeMillis();
                         fedAll = fed >= samples;
                         codec.queueInputBuffer(i, 0, n, us, fedAll ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
                     }
                 }
                 int o = codec.dequeueOutputBuffer(info, fedAll ? 10000 : 0);
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    Log.i("MyFoodHub", "opus format " + codec.getOutputFormat() + " from " + codec.getName());
                     track = mux.addTrack(codec.getOutputFormat());
                     mux.start();
                     started = true;
                 } else if (o >= 0) {
                     if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && info.size > 0 && started) {
                         mux.writeSampleData(track, codec.getOutputBuffer(o), info);
+                        wrote++;
+                        moved = System.currentTimeMillis();
                     }
                     codec.releaseOutputBuffer(o, false);
                     if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
                 }
             }
+            Log.i("MyFoodHub", "opus wrote " + wrote);
             mux.stop();
             started = false;
         } catch (IOException | RuntimeException e) {
