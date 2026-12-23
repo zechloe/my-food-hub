@@ -4,7 +4,7 @@ set -euo pipefail
 A=app.myfoodhub
 APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p screens
-show() { adb logcat -d -b crash | tail -60; adb logcat -d | grep -E "MyFoodHub|sherpa|chromium.*(Uncaught|ERROR)" | tail -40; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
+show() { adb logcat -d -b crash | tail -60; adb logcat -d | grep -E "MyFoodHub|sherpa|chromium.*(Uncaught|ERROR)" | tail -40 || true; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
 trap show EXIT
 pip install -q websocket-client soundfile numpy
 python3 -c "import soundfile as s; x,r=s.read('tools/voice.ogg',dtype='int16'); import numpy as n; x=x if r==16000 else n.interp(n.arange(int(len(x)*16000/r))*r/16000,n.arange(len(x)),x).astype('int16'); s.write('test.wav',x,16000,subtype='PCM_16')"
