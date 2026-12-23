@@ -88,6 +88,7 @@ final class Rec {
         boolean isOver = from >= 0 && from < sec(dur) - .3;
         words.settle();
         long p = isOver ? (long) (from * 10) * BLOCK : dur;
+        pos = p;
         synchronized (runs) {
             if (isOver) {
                 if (!runs.isEmpty()) again = true; // it hadn't caught up yet, so it can't tell the old sound from the new
@@ -99,7 +100,6 @@ final class Rec {
             run = new Run(p);
             runs.add(run);
         }
-        pos = p;
         why = "";
         on = true;
         thread = new Thread(() -> loop(c), "recorder");
@@ -215,7 +215,7 @@ final class Rec {
             s += (double) v * v;
         }
         double db = 10 * Math.log10(s / (b.length / 2) / (32768.0 * 32768.0) + 1e-9);
-        return (int) Math.max(4, Math.min(100, (db + 58) * 2.4));
+        return (int) Math.max(4, Math.min(100, (db + 60) * 1.7));
     }
 
     private void amp(int i, int v) {

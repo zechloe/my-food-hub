@@ -53,21 +53,25 @@ final class Opus {
                         codec.queueInputBuffer(i, 0, n, us, fedAll ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
                     }
                 }
-                int o = codec.dequeueOutputBuffer(info, fedAll ? 10000 : 0);
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    Log.i("MyFoodHub", "opus format " + codec.getOutputFormat() + " from " + codec.getName());
-                    track = mux.addTrack(codec.getOutputFormat());
-                    mux.start();
-                    started = true;
-                } else if (o >= 0) {
+                boolean end = false;
+                int o;
+                while ((o = codec.dequeueOutputBuffer(info, fedAll ? 10000 : 0)) != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        track = mux.addTrack(codec.getOutputFormat());
+                        mux.start();
+                        started = true;
+                    }
+                    if (o < 0) continue;
                     if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && info.size > 0 && started) {
                         mux.writeSampleData(track, codec.getOutputBuffer(o), info);
                         wrote++;
                         moved = System.currentTimeMillis();
                     }
                     codec.releaseOutputBuffer(o, false);
-                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                    end |= (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    if (end) break;
                 }
+                if (end) break;
             }
             Log.i("MyFoodHub", "opus wrote " + wrote);
             mux.stop();

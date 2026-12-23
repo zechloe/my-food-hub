@@ -185,6 +185,7 @@ final class Speech extends Thread {
         run = next;
         runOf = r;
         heard = last = next.from;
+        log("listening from " + Rec.sec(heard));
     }
 
     private final byte[] bytes = new byte[Rec.BLOCK * 2];
@@ -217,6 +218,7 @@ final class Speech extends Thread {
             synchronized (runOf.runs) {
                 runOf.runs.remove(run);
             }
+            log("heard up to " + Rec.sec(heard));
             run = null;
             if (Rec.now == runOf) runOf.write("live");
             return true;
@@ -239,10 +241,15 @@ final class Speech extends Thread {
             model.decode(st);
             OfflineRecognizerResult t = model.getResult(st);
             Words.Line l = Words.fromPieces(t.getText(), t.getTokens(), t.getTimestamps(), Rec.sec(from), Rec.sec(b));
+            log(Rec.sec(from) + " to " + Rec.sec(to) + (l == null ? ", nothing" : ", " + l.w.length + " words at " + l.t));
             if (l != null) runOf.words.add(l.t, l.e, l.x, l.w);
         } finally {
             st.release();
         }
+    }
+
+    private static void log(String s) {
+        if (BuildConfig.DEBUG) Log.i("MyFoodHub", s);
     }
 
     /** Finishes a saved recording. Every step can be done again if the app closes in the middle. */

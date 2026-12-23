@@ -1,5 +1,5 @@
 """Drives the real app on the emulator through its page, with a computer voice. Used by phone-test.sh."""
-import json, subprocess, time, urllib.request
+import json, re, subprocess, time, urllib.request
 import websocket
 
 A = "app.myfoodhub"
@@ -159,7 +159,7 @@ for _ in range(60):
     time.sleep(1)
 print(files())
 print(p.js("JSON.stringify([S.E.map(e=>[e.id,e.dur,size(e)]),JSON.parse(FH.recMeta(S.E[0].id)).st])"))
-assert ".wav" not in files(), "the full-size sound should be gone"
+assert ".wav" not in files() or ".wave" in files() and not re.search(r"\.wav\b", files()), "the full-size sound should be gone"
 
 # playing a saved recording
 i = p.js("S.E[0].id")
