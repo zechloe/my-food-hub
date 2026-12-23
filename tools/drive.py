@@ -210,3 +210,4 @@ p.js("A.hub('settings')"); shot("15-settings"); p.js("$('#view').scrollTop=9999"
 # deleting for good removes the sound too
 p.js("S.E[0].recDel=Date.now();A.purge(S.E[0].id+'|rec');A.ask(0)"); time.sleep(1)
 assert i not in files(), "the sound should be deleted"
+sh("input keyevent HOME"); time.sleep(2); sh("input swipe 540 1900 540 400 200"); time.sleep(2); shot("17-app-icon")

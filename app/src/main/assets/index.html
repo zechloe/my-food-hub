@@ -627,7 +627,7 @@ function hubResults() {
   return h || '<p class="empty">Nothing matches.</p>';
 }
 V.home = () => ({
-  top: `<span style="width:44px;display:flex;justify-content:center">${logo(38)}</span><h1>My Food Hub</h1><button class="ib" data-a="go" data-v="settings" aria-label="Settings">${ico('gear', 26)}</button>`,
+  top: `<span style="width:44px;display:flex;justify-content:center;transform:translateY(-5.2px)">${logo(38)}</span><h1>My Food Hub</h1><button class="ib" data-a="go" data-v="settings" aria-label="Settings">${ico('gear', 26)}</button>`,
   html: banners() + `<div class="search" style="margin-top:2px">${ico('search', 22)}<input id="gq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(G)}" autocomplete="off"></div>${S.E.some(alive) || G ? '' : '<p class="empty" style="font-size:15px">Tap New Recording, then talk while you cook.</p>'}<div id="gres">${hubResults()}</div>`,
   foot: R ? '' : '<button class="btn big add" data-a="new">New Recording</button>'
 });
