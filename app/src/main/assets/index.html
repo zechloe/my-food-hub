@@ -139,6 +139,7 @@ canvas{display:block;width:100%;touch-action:none}
 .idc{display:flex;align-items:center;gap:10px;width:100%}
 .card.own{margin-top:6px}
 .help p{margin:4px 0 0}.help ul{list-style:disc;margin:8px 0 0;padding-left:20px;color:var(--sub);font-size:15px;line-height:1.4}.help li+li{margin-top:4px}
+.tag.prH{background:#c46a64;color:#141416}.tag.prM{background:#b88946;color:#141416}.tag.prL{background:#5f9b6c;color:#141416}
 </style>
 </head><body>
 <div id="app">
@@ -660,7 +661,7 @@ const pickList = (title, groups, val, done, own) => { DD = { done, vals: groups.
 const opt = L => L.map(x => [x, x]);
 let F = { loc: 'All', q: '', cat: '', pr: '', store: '', sort: 'cat', sel: null }, FE = null;
 const PR = p => p ? p + ' Priority' : '';
-const prTag = p => p ? `<span class="tag ${{ High: 'd', Medium: '', Low: 'w' }[p]}">${p}</span>` : '';
+const prTag = p => p ? `<span class="tag pr${p[0]}">${p}</span>` : '';
 const place = i => i.loc === 'Other' && i.at ? i.at : i.loc;
 const foodText = i => [i.n, i.cat, i.store, i.loc, i.at, i.note, PR(i.pr), showQ(i.q)].join(' ');
 const byPr = (a, b) => (PRI.indexOf(a.pr) + 4) % 4 - (PRI.indexOf(b.pr) + 4) % 4 || a.n.localeCompare(b.n);
