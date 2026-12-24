@@ -9,7 +9,7 @@ android {
         applicationId "app.myfoodhub"
         minSdk 29
         targetSdk 35
-        versionName "1.0.1"
+        versionName "1.0.2"
         versionCode((System.getenv("BUILD_NUMBER") ?: "1").toInteger())
     }
     signingConfigs {
