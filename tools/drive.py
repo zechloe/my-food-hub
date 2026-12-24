@@ -248,6 +248,13 @@ def make(code):
     p.js("window.__o='';window.__was=window.__was||onOut;window.onOut=(j,s,i,x)=>{if(s!='busy')__o=s;if(s=='failed')__was(j,s,i,x);else if(s=='ready'){JN=null;onShut=null;if(!$('#sheet').hidden)shut()}}")
     t = time.time(); p.js(code); wait(p, "__o", 120, .3); assert p.js("__o") == "ready", p.js("__o"); print("made", made(), round(time.time() - t, 1), "s")
 def sound(name):
+    b = pull("cache/out/'%s'" % name); print(name, len(b), b[:12].hex(), flush=True)
+    open("sound.mp3", "wb").write(b)
+    try:
+        x, r = soundfile.read("sound.mp3")
+    except Exception as e: # read it with the computer's own player instead
+        import base64; print("can't read it:", e); print("MP3", base64.b64encode(b).decode()); raise
+    print(r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
     x, r = soundfile.read(io.BytesIO(pull("cache/out/'%s'" % name))); print(name, r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
 i = p.js("S.E[0].id"); dur = p.js("S.E[0].dur")
 make("newX('rec',[S.E[0].id]);X.tx=X.rc=1;runX('share')")
