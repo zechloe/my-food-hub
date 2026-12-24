@@ -1,9 +1,6 @@
 /* The phone side of the page: saving, recording, words, playing, the speech model and permissions.
    tools/page.py adds this after the page's own script. FH is the bridge to the phone. */
 
-/* what isn't in this version yet */
-Object.assign(HAS, { out: 0, trim: 0, back: 0 });
-
 const STORES = ['Costco'];
 
 /* ---------- saving ---------- */
@@ -12,10 +9,10 @@ const good = o => o && ['E', 'inv', 'gro', 'take', 'apps', 'cats', 'words'].ever
 let kept = '', edge = '';
 (() => { const t = FH.load(); if (t) { try { const o = JSON.parse(t); if (!good(o)) throw 0; S = { ...blank(), ...o }; } catch { FH.broken(); } } S = S || blank(); })();
 function save() {
-  const { sim, perm, ...o } = S, t = JSON.stringify(o); if (t !== kept && FH.save(t)) kept = t;
+  const { sim, perm, drive, bk, bkWait, ...o } = S, t = JSON.stringify(o); if (t !== kept && FH.save(t)) kept = t;
   if (PAL.bg && PAL.bg !== edge) FH.back(edge = PAL.bg);
 }
-S.sim = { net: 1, ls: 'mix', bk: 0, model: 0 }; S.perm = JSON.parse(FH.perms());
+S.sim = { net: 1, ls: 'mix', bk: 0, get: 0, model: 0 }; S.drive = ''; S.bk = S.bkWait = 0; S.perm = JSON.parse(FH.perms());
 let sizes = JSON.parse(FH.sizes());
 function size(e) { return sizes[e.id] ?? e.dur * 4000; }
 function freeNow() { sizes = JSON.parse(FH.sizes()); return mb(sizes.free); }
@@ -30,7 +27,7 @@ function watchModel() { clearInterval(MT); if (S.sim.model > 0 && S.sim.model < 
 A.dl = () => { FH.getModel(); model(); draw(1); watchModel(); };
 const MSAY = () => ({ waiting: 'Waiting for Wi-Fi', checking: 'Checking the speech model' }[MS] || `Downloading the speech model, <span id="mpc">${Math.round(S.sim.model * 100)}%</span>`);
 const bar = () => `<div class="bar"><i id="mbar" style="width:${S.sim.model * 100}%"></i></div>`;
-function banners() { return S.sim.model === 1 ? '' : `<div class="card" style="margin:2px 0 12px"><b>${S.sim.model ? MSAY() : MS === 'failed' ? 'The speech model didn’t finish downloading' : 'Speech model not downloaded'}</b><div class="sub">You can still record. Your words are written afterward.</div>${S.sim.model ? bar() : '<button class="btn o" data-a="dl">Download, 660 MB</button>'}</div>`; }
+function banners() { return (S.sim.model === 1 ? '' : `<div class="card" style="margin:2px 0 12px"><b>${S.sim.model ? MSAY() : MS === 'failed' ? 'The speech model didn’t finish downloading' : 'Speech model not downloaded'}</b><div class="sub">You can still record. Your words are written afterward.</div>${S.sim.model ? bar() : '<button class="btn o" data-a="dl">Download, 660 MB</button>'}</div>`) + (S.sim.bk ? `<div class="card" style="margin:2px 0 12px"><b class="tan">Backup hasn’t worked for 3 days</b><div class="sub">Everything is safe on this phone.</div><button class="btn o" data-a="go" data-v="backup">Open Backup</button></div>` : ''); }
 V.model = () => ({ title: 'Speech Model', html: `<div class="card"><h3>Parakeet, English</h3><div class="sub" style="margin-top:6px">${S.sim.model === 1 ? 'Downloaded, 660 MB. It writes your words on the phone, with no internet.' : S.sim.model ? MSAY() + '. If it’s interrupted, it carries on where it stopped.' : (MS === 'failed' ? 'It didn’t finish downloading. ' : 'Not downloaded, ') + '660 MB. Wi-Fi only.'}</div>${S.sim.model > 0 && S.sim.model < 1 ? bar() : ''}${S.sim.model === 0 ? '<button class="btn" data-a="dl">Download</button>' : ''}</div><p class="sub" style="margin:14px 4px">Parakeet TDT 0.6B v2 by NVIDIA, converted for phones, CC BY 4.0. Runs on sherpa-onnx (Apache 2.0) with Silero VAD (MIT).</p>` });
 
 /* ---------- permissions ---------- */
@@ -116,7 +113,7 @@ function ptick(now) {
 window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return back(); return 'exit'; };
 window.onShow = () => {
   allowed(); model(); watchModel(); sizes = JSON.parse(FH.sizes()); if (cur().s === 'hello') draw(1);
-  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp();
+  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp(); if (window.backIs?.()) redrawBack(); FH.driveAuto();
 };
 /* 30 days in the Trash are up */
 (() => {

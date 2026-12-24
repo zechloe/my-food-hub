@@ -40,7 +40,7 @@ import java.nio.file.Files;
 
 /** The app: one page, assets/index.html, and what it can ask of the phone. */
 public class MainActivity extends Activity {
-    private static final int PICK = 1, ASK = 2;
+    private static final int PICK = 1, ASK = 2, SAVE = 3, DRIVE = 4;
     private static Player player;
 
     private Store store;
@@ -58,6 +58,8 @@ public class MainActivity extends Activity {
         if (player == null) player = new Player(getApplicationContext());
         recover(this);
         Speech.listener = id -> runOnUiThread(() -> run("window.onRec&&onRec(" + JSONObject.quote(id) + ")"));
+        Drive.listener = (op, ok, info) -> runOnUiThread(() ->
+                run("window.onDrive&&onDrive(" + JSONObject.quote(op) + "," + ok + "," + JSONObject.quote(info) + ")"));
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         top = new View(this);
@@ -150,9 +152,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent i) {
         super.onActivityResult(request, result, i);
+        if (request == DRIVE) Drive.signedIn(this, i);
+        if (request == SAVE) {
+            if (result == RESULT_OK && i != null && i.getData() != null) Out.saveTo(getApplicationContext(), i.getData(), this::out);
+            else out(Out.job, "notsaved", 0, 0);
+        }
         if (request != PICK || picking == null) return;
         picking.onReceiveValue(result == RESULT_OK && i != null && i.getData() != null ? new Uri[]{i.getData()} : null);
         picking = null;
+    }
+
+    private void out(int job, String st, int file, double part) {
+        runOnUiThread(() -> run("window.onOut&&onOut(" + job + ",'" + st + "'," + file + "," + part + ")"));
     }
 
     @Override
@@ -324,6 +335,100 @@ public class MainActivity extends Activity {
         public void ai(String id, String json) {
             Ai.ask(getApplicationContext(), id, json, (i, status, text) -> runOnUiThread(() ->
                     run("window.onAi&&onAi(" + JSONObject.quote(i) + "," + status + "," + JSONObject.quote(text) + ")")));
+        }
+
+        /* files to share or save */
+
+        /** Answers through onOut(job, st, file, part). */
+        @JavascriptInterface
+        public void out(int job, String what) {
+            Out.make(getApplicationContext(), job, what, MainActivity.this::out);
+        }
+
+        @JavascriptInterface
+        public void outStop() {
+            Out.job = -1;
+        }
+
+        /** Opens the phone's share menu, or asks where to save. */
+        @JavascriptInterface
+        public void outGive(boolean share) {
+            runOnUiThread(() -> {
+                if (Out.made.isEmpty()) return;
+                try {
+                    if (share) startActivity(Out.share(MainActivity.this));
+                    else startActivityForResult(Out.save(), SAVE);
+                } catch (ActivityNotFoundException e) {
+                    MainActivity.this.out(Out.job, "notsaved", 0, 0);
+                }
+            });
+        }
+
+        /** Keeps the part of a recording between two moments. With the same id it replaces the recording, and otherwise makes a new one. */
+        @JavascriptInterface
+        public boolean cut(String id, String to, double from, double end) {
+            player.stop();
+            File d = Rec.dir(MainActivity.this), a = new File(d, Rec.clean(id) + ".ogg"), part = new File(d, Rec.clean(to) + ".part");
+            if (!a.exists()) return false;
+            if (!Opus.cut(a, part, from, end)) {
+                part.delete();
+                return false;
+            }
+            try {
+                byte[] w = Files.readAllBytes(new File(d, Rec.clean(id) + ".wave").toPath());
+                int x = Math.min(w.length, (int) Math.round(from * 10)), z = Math.min(w.length, Math.max(x, (int) Math.round(end * 10)));
+                Rec.put(new File(d, Rec.clean(to) + ".wave"), java.util.Arrays.copyOfRange(w, x, z));
+            } catch (IOException ignored) {
+            }
+            boolean ok = part.renameTo(new File(d, Rec.clean(to) + ".ogg"));
+            Drive.schedule(MainActivity.this, true);
+            return ok;
+        }
+
+        /* Google Drive */
+
+        /** "connect", "backup" or "restore". Answers through onDrive(op, ok, info). */
+        @JavascriptInterface
+        public void drive(String op) {
+            runOnUiThread(() -> Drive.start(MainActivity.this, DRIVE, op));
+        }
+
+        @JavascriptInterface
+        public String driveIs() {
+            return Drive.status(MainActivity.this);
+        }
+
+        /** The backup that was fetched, once. */
+        @JavascriptInterface
+        public String driveData() {
+            String s = Drive.restored;
+            Drive.restored = "";
+            return s;
+        }
+
+        @JavascriptInterface
+        public void driveKeep() {
+            Drive.keep(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void driveOff() {
+            Drive.off(MainActivity.this);
+        }
+
+        /** Brings back the sound of these recordings, now if there's Wi-Fi. */
+        @JavascriptInterface
+        public void driveWant(String ids) {
+            Drive.want(MainActivity.this, ids);
+            driveAuto();
+        }
+
+        /** The daily backup, if today's hasn't happened yet. */
+        @JavascriptInterface
+        public void driveAuto() {
+            Context c = getApplicationContext();
+            Drive.schedule(c, false);
+            new Thread(() -> Drive.quietly(c), "backup").start();
         }
 
         /* the speech model */

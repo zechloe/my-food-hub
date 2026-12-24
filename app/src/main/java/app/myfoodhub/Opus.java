@@ -111,6 +111,49 @@ final class Opus {
         }
     }
 
+    /** Copies the sound between two moments into a new file. It isn't compressed again, so nothing is lost. */
+    static boolean cut(File f, File out, double from, double to) {
+        MediaExtractor x = new MediaExtractor();
+        MediaMuxer m = null;
+        int wrote = 0;
+        try {
+            x.setDataSource(f.getPath());
+            x.selectTrack(0);
+            MediaFormat k = x.getTrackFormat(0);
+            m = new MediaMuxer(out.getPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG);
+            int track = m.addTrack(k);
+            m.start();
+            ByteBuffer b = ByteBuffer.allocate(65536);
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            long a = (long) (from * 1e6), z = (long) (to * 1e6), first = -1;
+            while (true) {
+                int n = x.readSampleData(b, 0);
+                long t = x.getSampleTime();
+                if (n < 0 || t >= z) break;
+                if (t >= a - 10000) {
+                    if (first < 0) first = t;
+                    info.set(0, n, t - first, MediaCodec.BUFFER_FLAG_KEY_FRAME);
+                    m.writeSampleData(track, b, info);
+                    wrote++;
+                }
+                if (!x.advance()) break;
+            }
+            if (wrote > 0) m.stop();
+        } catch (IOException | RuntimeException e) {
+            Log.e("MyFoodHub", "cut", e);
+            return false;
+        } finally {
+            x.release();
+            if (m != null) try {
+                m.release();
+            } catch (RuntimeException ignored) {
+            }
+        }
+        double got = length(out);
+        Log.i("MyFoodHub", "cut " + got + " of " + (to - from) + " s");
+        return wrote > 0 && Math.abs(got - (to - from)) < 1;
+    }
+
     /** A few seconds of a recording as a WAV file, for Second Listen. */
     static byte[] clip(File f, double from, double to) throws IOException {
         from = Math.max(0, from);

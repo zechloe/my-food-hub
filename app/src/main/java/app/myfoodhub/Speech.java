@@ -304,6 +304,7 @@ final class Speech extends Thread {
         if (Opus.encode(r.sound, part, r.dur) && r.sound.exists() && part.renameTo(ogg)) {
             mark(r.id, o);
             r.sound.delete();
+            Drive.schedule(c, true);
         } else {
             part.delete(); // the full-size sound still plays, so nothing is lost
         }

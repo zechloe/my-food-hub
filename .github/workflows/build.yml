@@ -23,6 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: bash tools/speech.sh
+      - run: bash tools/mp3.sh
       - name: Check that the app compiles
         if: github.event_name == 'pull_request'
         run: gradle :app:assembleDebug --console=plain
@@ -56,6 +57,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: bash tools/speech.sh
+      - run: bash tools/mp3.sh
       - run: gradle :app:assembleDebug --console=plain
       - name: Let the emulator use the faster mode
         run: |
