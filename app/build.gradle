@@ -9,7 +9,7 @@ android {
         applicationId "app.myfoodhub"
         minSdk 29
         targetSdk 35
-        versionName "1.1.0"
+        versionName "1.2.0"
         versionCode((System.getenv("BUILD_NUMBER") ?: "1").toInteger())
     }
     signingConfigs {
@@ -31,6 +31,7 @@ android {
             if (keyFile) signingConfig signingConfigs.release
         }
     }
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } } // makes MP3 files. tools/mp3.sh fetches LAME
     buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -50,4 +51,6 @@ android {
 dependencies {
     implementation files("libs/sherpa-onnx.aar") // tools/speech.sh fetches it
     implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
+    implementation "com.google.android.gms:play-services-auth:21.2.0"
+    implementation "androidx.core:core:1.13.1"
 }

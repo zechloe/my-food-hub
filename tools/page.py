@@ -1,7 +1,7 @@
 """Makes the app's page from the working page.
 
 Usage: python3 tools/page.py folder-of-the-working-page
-Leaves out everything marked as sample and every comment, and adds tools/app.js, the phone side of the page.
+Leaves out everything marked as sample and every comment, and adds the phone side of the page: tools/app.js, ai.js and out.js.
 """
 import pathlib, re, sys
 
@@ -24,7 +24,7 @@ app = read("app.js")
 app, n = re.subn(r'<div class="ver">[^<]*</div>', '<div class="ver">My Food Hub ${FH.version()}</div>', app)
 assert n == 1
 js = [tidy(read(f)) for f in ("data.js", "fooddata.js", "logos.js")]
-js += ["let PAL = {};\n", "let S;\n", tidy(app), tidy(read("food.js")), (here / "app.js").read_text(encoding="utf-8"), (here / "ai.js").read_text(encoding="utf-8"), tidy(read("look.js"))]
+js += ["let PAL = {};\n", "let S;\n", tidy(app), tidy(read("food.js")), (here / "app.js").read_text(encoding="utf-8"), (here / "ai.js").read_text(encoding="utf-8"), (here / "out.js").read_text(encoding="utf-8"), tidy(read("look.js"))]
 page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

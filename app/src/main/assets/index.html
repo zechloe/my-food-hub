@@ -521,7 +521,10 @@ async function pdf(L, tx) {
 let TR = null;
 V.trim = c => { const e = E(c.id); return { title: 'Trim', html: `<div class="card"><canvas id="tw" style="height:90px"></canvas><div class="lab">Start: <b id="ta">${clock(TR.a)}</b></div><input type="range" style="width:100%;accent-color:var(--acc);height:40px" min="0" max="${Math.floor(e.dur)}" value="${TR.a}" data-tr="a" aria-label="Start"><div class="lab">End: <b id="tb">${clock(TR.b)}</b></div><input type="range" style="width:100%;accent-color:var(--acc);height:40px" min="0" max="${Math.ceil(e.dur)}" value="${TR.b}" data-tr="b" aria-label="End"></div><div class="card list">${swRow('Save as a New Copy', TR.copy ? 'The original stays as it is' : 'The original is replaced', TR.copy, 'trCopy')}</div><p class="sub" id="tl2" style="margin:12px 4px"></p>`, foot: '<button class="btn fit" style="margin-block:0" data-a="trSave">Save</button>', after: trPaint }; };
 function trPaint() { const e = E(cur().id), c = $('#tw'), w = c.clientWidth, h = 90, r = devicePixelRatio || 1; c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); g.lineWidth = 2; for (let x = 0; x < w; x += 4) { const t = x / w * e.dur, a = Math.max(1, ampAt(e, Math.floor(t * 10)) * 38); g.strokeStyle = t >= TR.a && t <= TR.b ? PAL.tan : PAL.edge; g.beginPath(); g.moveTo(x, h / 2 - a); g.lineTo(x, h / 2 + a); g.stroke(); } $('#ta').textContent = clock(TR.a); $('#tb').textContent = clock(TR.b); $('#tl2').textContent = `Keeps ${clock(TR.b - TR.a)}. The transcript is trimmed to match.`; }
-const cutTx = (tx, a, b) => tx.filter(l => l.t < b && (l.x ? lend(l) : l.t + (l.gap || 0)) > a).map(l => { l = { ...l }; if (l.gap) { const s = Math.max(a, l.t), n = Math.min(b, l.t + l.gap) - s; l.t = s; l.gap = n; } if (l.e) l.e -= a; l.t = Math.max(0, l.t - a); return l; }).filter(l => l.gap === undefined || l.gap > 5);
+const cutTx = (tx, a, b) => tx.map((l, i) => ({ ...l, was: i })).filter(l => l.t < b && (l.x ? lend(l) : l.t + (l.gap || 0)) > a).map(l => {
+  if (l.gap) { const s = Math.max(a, l.t), n = Math.min(b, l.t + l.gap) - s; l.t = s; l.gap = n; }
+  if (l.x && l.w) { const W = l.x.split(' '), keep = l.w.map((o, i) => [l.t + o, W[i]]).filter(([t, w], i) => w !== undefined && t < b && (l.w[i + 1] !== undefined ? l.t + l.w[i + 1] : l.e ?? t + 1) > a); if (keep.length < W.length && l.w.length === W.length) { if (!keep.length) return null; const t0 = Math.max(a, keep[0][0]); l.x = keep.map(k => k[1]).join(' '); l.w = keep.map(k => Math.max(0, k[0] - t0)); l.t = t0; delete l.o; } }
+  if (l.e) l.e = Math.min(b, l.e) - a; l.t = Math.max(0, l.t - a); return l; }).filter(l => l && (l.gap === undefined || l.gap > 5));
 const MEAS = { cups: 'Cups and Spoons', metric: 'Grams and Millilitres', feel: 'By Feel' };
 const recs = () => S.E.filter(e => e.rec && !e.recDel), space = () => recs().reduce((n, e) => n + size(e), 0);
 const ago = t => { const h = (Date.now() - t) / 36e5; return h < .05 ? 'Just now' : h < 1 ? Math.round(h * 60) + ' minutes ago' : h < 24 ? plur(Math.round(h), 'hour') + ' ago' : dShort(t); };
@@ -531,7 +534,7 @@ V.settings = () => ({ title: 'Settings', html: `
 <h2>App</h2><div class="card list" style="margin-top:4px">${goRow('Appearance', palNow(), 'go', 'look')}${goRow('Phone Permissions', PERMS.every(x => S.perm[x[0]]) ? 'All allowed' : 'Not all allowed', 'go', 'hello')}${goRow('Help', 'What each tool does', 'go', 'help')}</div>
 ${HAS.out ? `<div class="card list own">${goRow('Export', 'Recipes or recordings', 'xOpen')}</div>` : ''}
 <div class="card list own">${goRow('Trash', plur(trash().length, 'item'), 'go', 'trash')}</div>
-<h2>${HAS.back ? 'Storage and Backup' : 'Storage'}</h2><div class="card list" style="margin-top:4px">${goRow('Storage', mb(space()) + ' of recordings', 'go', 'storage')}${HAS.back ? goRow('Backup', S.sim.bk ? '<span class="tan">Failed for 3 days</span>' : 'Last backup ' + ago(S.bk).toLowerCase(), 'go', 'backup') : ''}</div><div class="ver">My Food Hub ${FH.version()}</div>` });
+<h2>${HAS.back ? 'Storage and Backup' : 'Storage'}</h2><div class="card list" style="margin-top:4px">${goRow('Storage', mb(space()) + ' of recordings', 'go', 'storage')}${HAS.back ? goRow('Backup', !S.drive ? 'Off' : S.sim.bk ? '<span class="tan">Failed for 3 days</span>' : S.bk ? 'Last backup ' + ago(S.bk).toLowerCase() : 'No backup yet', 'go', 'backup') : ''}</div><div class="ver">My Food Hub ${FH.version()}</div>` });
 const help = () => [
   ['Food', [
     ['Food Inventory', 'What you have, and where it is.', ['Hold a food to select several at once.', 'Import adds foods from Excel, CSV or your list file.', 'High priority means use it first.']],
@@ -540,7 +543,9 @@ const help = () => [
     ...(HAS.ai ? [['What Should I Eat', 'Gives you 5 ideas, not full recipes.', ['Pick Foods starts from foods you choose.', 'Use It Up puts everything about to spoil in every idea.', 'Takeout helps you decide what to order.']]] : [])]],
   ['Recording', [
     ['New Recording', 'Talk while you cook. Your words are written down as you go.', ['It keeps going with the screen off or in another app.', 'Pause to play it back or record over a part.', 'Say amounts and times out loud.', 'Works without internet.']],
-    ['Transcript', 'Everything you said, word for word.', ['Tap a word to hear it.', 'Tap Correct to fix a word it heard wrong.']]]],
+    ['Transcript', 'Everything you said, word for word.', ['Tap a word to hear it.', 'Tap Correct to fix a word it heard wrong.']],
+    ...(HAS.trim ? [['Trim', 'Cuts the start or end off a recording.', ['Open a recording, tap the 3 dots, then Trim.', 'It saves a new copy unless you turn that off.']]] : []),
+    ['Archive', 'Recordings older than 6 months move here by themselves.', ['They still play, and search still finds them.']]]],
   ...(HAS.ai ? [['Recipes', [
     ['Recipe', 'Written from your recording. It starts as a Draft.', ['Tap the pencil to edit any part.', 'Not Said means you never mentioned it.', 'If the AI can’t be reached, it waits and tries again when the app is open.']],
     ['Follow-Up Questions', 'Asks about anything unclear.', ['Tap play to hear that part.', 'Answer or skip them all, then you can confirm the recipe.']],
@@ -549,13 +554,16 @@ const help = () => [
     ...(HAS.ai ? [['AI', 'Gemini writes your recipes and ideas. Your PC is the backup.', ['Gemini has a free daily limit.', 'Your PC has to be on, with Tailscale connected on both.']]] : []),
     ['My Defaults', 'What New Recording fills in for you.', []],
     ['My Kitchen Words', 'Foods and names you say often.', [...(HAS.ai ? ['The AI uses them to get spellings right.'] : []), 'Add any word it keeps getting wrong.']],
-    ['Trash', 'Keeps deleted items for 30 days.', []]]]
+    ...(HAS.out ? [['Export', 'Shares or saves recipes and recordings.', ['Recipes can be PDF, Word or plain text.', 'Recordings are MP3.', 'Zip Files puts everything in one file.']]] : []),
+    ['Trash', 'Keeps deleted items for 30 days.', []],
+    ...(HAS.back ? [['Backup', 'Saves everything to your own Google Drive once a day.', ['Recordings go up once, on Wi-Fi.', 'On a new phone, sign in here and tap Restore.', 'Your Gemini key isn’t included, so you add it again.']]] : [])]]
 ];
 V.help = () => ({ title: 'Help', html: help().map(([t, L], i) => `<h2${i ? '' : ' style="margin-top:4px"'}>${t}</h2>${L.map(([n, d, tips], k) => `<div class="card help"${k ? '' : ' style="margin-top:4px"'}><h3>${n}</h3><p>${d}</p>${tips.length ? `<ul>${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`).join('')}`).join('') });
 V.defaults = () => ({ title: 'My Defaults', html: `${setupForm(S.def, 'd')}` });
 V.words = () => ({ title: 'My Kitchen Words', html: `<div class="inl"><input class="line" id="nw" placeholder="Add words, with commas" aria-label="Add words" autocomplete="off"><button class="btn s" data-a="wAdd">Add</button></div><div class="chips" style="margin-top:16px">${[...S.words].sort((a, b) => a.localeCompare(b)).map(w => `<button class="chip" data-a="wDel" data-v="${esc(w)}" aria-label="Remove ${esc(w)}">${esc(w)} ${ico('x', 16)}</button>`).join('')}</div>` });
 V.ai = () => ({ title: 'AI', html: `<div class="card"><h3>Who Writes Recipes and Ideas</h3>${seg('sAi', S.ai, [['auto', 'Gemini First'], ['pc', 'My PC Only']])}<div class="sub" style="margin-top:8px">${S.used ? `Last used: ${esc(S.used)}.` : 'Not used yet.'}</div></div><div class="card"><h3>Google Gemini</h3><div class="lab">Key</div>${keyRow('gem')}<div class="lab">Model for Recipes</div><input class="line" data-in="s.model" value="${esc(S.model)}" aria-label="Gemini model for recipes" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="lab">Backup and Ideas</div><input class="line" data-in="s.model2" value="${esc(S.model2 || '')}" aria-label="Gemini model for ideas" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="card"><h3>My PC</h3><div class="lab">Address</div><input class="line" data-in="s.pc" value="${esc(S.pc)}" placeholder="Your Tailscale address" aria-label="PC address" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><div class="lab">Key</div>${keyRow('pc')}<button class="btn o" data-a="pcTest">Test Connection</button></div>` });
 const keyRow = k => `<button class="line" data-a="aiKey" data-v="${k}" style="width:100%;background:var(--well);border-radius:14px;padding:12px;color:${keyOn(k) ? '#fff' : 'var(--sub)'}">${keyOn(k) ? 'Saved. Tap to change' : k === 'pc' ? 'Add your PC’s key' : 'Add your key'}</button>`;
+V.backup = () => ({ title: 'Backup', html: `<div class="card"><h3>Google Drive</h3><div class="sub" style="margin-top:6px">${S.drive ? 'Signed in as ' + esc(S.drive) : 'Not signed in. Backup is off.'}</div>${S.drive ? `<div class="row"><span class="g sub">Last backup</span><b>${S.bk ? ago(S.bk) : 'Not yet'}</b></div><div class="row"><span class="g sub">Recordings waiting for Wi-Fi</span><b>${S.bkWait}</b></div>${S.sim.get ? `<div class="row"><span class="g sub">Recordings still coming back</span><b>${S.sim.get}</b></div>` : ''}${S.sim.bk ? '<p class="note" style="margin:8px 0 0">Backup hasn’t worked for 3 days. Everything is safe on this phone. Press Back Up Now to try again.</p>' : ''}<button class="btn" data-a="bkNow">Back Up Now</button><button class="btn o" data-a="bkRestore">Restore</button><button class="btn x" data-a="bkOut">Sign Out</button>` : '<button class="btn" data-a="bkIn">Sign In With Google</button>'}</div>` });
 V.storage = () => { const a = recs().filter(isArch); return { title: 'Storage', html: `<div class="card list">${[['Recordings', mb(space())], ['Archived recordings', mb(a.reduce((n, e) => n + size(e), 0))], ['Speech model', S.sim.model === 1 ? '660 MB' : 'Not downloaded'], ['Free on this phone', freeNow()]].map(r => `<div class="row"><span class="g">${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div><div class="card list">${goRow('Archive', '', 'go', 'archive')}${goRow('Trash', plur(trash().length, 'item'), 'go', 'trash')}</div>` }; };
 const PERMS = [['mic', 'Microphone', 'Hears you while you cook'], ['note', 'Notifications', 'Pause and Stop while the phone is locked']];
 V.hello = () => { const P1 = S.perm, all = PERMS.every(x => P1[x[0]]); return { top: '', html: `<div class="shield"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.400-3 7.600-7 9-4-1.400-7-4.600-7-9V6z"/><path d="M8.600 12.200l2.400 2.400 4.400-4.600"/></svg></div><div style="font:800 22px/1.25 var(--sys);text-align:center;margin:14px 0 4px;color:#fff">My Food Hub Needs a Few Permissions</div><div class="sub" style="text-align:center">Allow these once and you’re set.</div><div class="card list">${PERMS.map(([k, n, d]) => `<div class="row"><span class="g"><span class="t">${n}</span><br><span class="sub">${d}</span></span>${P1[k] ? `<span class="al">${ico('check', 18)}Allowed</span>` : `<button class="al" data-a="allow" data-v="${k}">Allow ›</button>`}</div>`).join('')}</div>`, foot: all ? '<button class="btn fit" style="margin-block:0" data-a="helloDone">Done</button>' : '<div class="two"><button class="btn c fit" data-a="helloDone">Not Now</button><button class="btn fit" data-a="allowAll">Allow All</button></div>' }; };
@@ -602,7 +610,16 @@ const A = {
   recMenu: () => { const e = here(); menu([['Rename', A.rename], ...(HAS.trim ? [['Trim', A.trim]] : []), ['Copy Transcript', () => A.copy(1)], ...(HAS.out ? [['Share', () => { shut(); newX('rec', [e.id]); }], ['Export', () => { shut(); newX('rec', [e.id]); }]] : []), ['Change Category', () => A.eCat()], ['Details', () => { shut(); go('details', { id: e.id }); }], ['Delete', () => del([e.id], 'rec')]]); },
   copy: tx => { const e = here(), t = tx ? txLines(e).join('\n') : asText(e); shut(); clip(t).then(() => toast('Copied'), () => ask('Copy as Text', `<textarea readonly style="min-height:240px">${esc(t)}</textarea>`, [['Close', '', shut]])); },
   trim: () => { const e = here(); shut(); stopPlay(); TR = { a: 0, b: Math.ceil(e.dur), copy: 1 }; go('trim', { id: e.id }); }, trCopy: () => { TR.copy ^= 1; draw(1); },
-  trSave: () => { const e = here(), f = () => { const tx = cutTx(e.tx, TR.a, TR.b), dur = Math.min(e.dur, TR.b) - TR.a; if (TR.copy) { const n = { ...clone(e), id: uid(), title: name(e) + ', Trimmed', named: true, tx, dur, rcp: null, rcpDel: 0, ans: {} }; S.E.push(n); nav = [{ s: 'home' }, { s: 'list' }, { s: 'rec1', id: n.id }]; H.tab = 'recordings'; } else { const m = new Map(e.tx.map((l, i) => [i, tx.findIndex(t => t.k && t.k === l.k)])); if (e.rcp?.R) { for (const g of ['ing', 'sea', 'tools', 'steps', 'notes', 'qs']) e.rcp.R[g].forEach(r => { r.l = Math.max(0, m.get(r.l) ?? 0); }); } e.tx = tx; e.dur = dur; back(); } shut(); draw(); toast('Trimmed'); }; if (TR.b - TR.a < 1) return toast('Keep at least 1 second'); TR.copy ? f() : ask('Replace the Original?', 'The parts you cut can’t be brought back.', [['Replace', '', f], ['Cancel', 'o', shut]]); },
+  trSave: () => {
+    const e = here(), f = async () => {
+      const L = cutTx(e.tx, TR.a, TR.b), end = Math.min(e.dur, TR.b), dur = end - TR.a, id = TR.copy ? uid() : e.id; shut(); if (!await trimSound(e, id, TR.a, end)) return toast('That didn’t work. The recording is unchanged.');
+      const at = new Map(L.map((l, i) => [l.was, i])), tx = L.map(({ was, ...l }) => l);
+      if (TR.copy) { S.E.push({ ...clone(e), id, title: name(e) + ', Trimmed', named: true, tx, dur, rcp: null, rcpDel: 0, ans: {}, past: [] }); nav = [{ s: 'home' }, { s: 'list' }, { s: 'rec1', id }]; H.tab = 'recordings'; }
+      else { const near = l => { for (let i = l; i >= 0; i--) if (at.has(i)) return at.get(i); return 0; }; for (const R of [e.rcp?.R, e.rcp?.prev?.R]) if (R) for (const g of ['ing', 'sea', 'tools', 'steps', 'notes', 'qs']) R[g].forEach(r => { if (r.l != null) r.l = near(r.l); }); (e.past || []).forEach(p => { if (p.l != null) p.l = near(p.l); }); e.tx = tx; e.dur = dur; back(); }
+      draw(); toast('Trimmed');
+    };
+    if (TR.b - TR.a < 1) return toast('Keep at least 1 second'); if (TR.a <= 0 && TR.b >= e.dur) return toast('Move Start or End first'); TR.copy ? f() : ask('Replace the Original?', 'The parts you cut can’t be brought back.', [['Replace', '', f], ['Cancel', 'o', shut]]);
+  },
   eAi: v => { here().ai = v; draw(1); }, nAi: v => { N.ai = v; draw(1); }, sAi: v => { S.ai = v; draw(1); },
   tPick: v => { if (T.sel.includes(v)) { tog(T.sel, v); tagSheet(); } else addTag(v); }, tOff: v => { tog(T.sel, v); tagSheet(); }, tNew: () => addTag(T.q),
   xOpen: () => newX('rcp', []), xk: v => { X.k = v; X.ids = new Set(); X.tx = X.rc = X.zip = 0; draw(1); }, xt: v => { X.type = v; draw(1); }, xo: v => { X.one = +v; draw(1); }, xs: v => { X[v] ^= 1; draw(1); }, xPick: v => { X.ids.has(v) ? X.ids.delete(v) : X.ids.add(v); draw(1); }, xAll: () => { const p = xPool(); X.ids = new Set(X.ids.size === p.length ? [] : p.map(e => e.id)); draw(1); }, xMonth: v => { const L = xPool().filter(e => dMonth(e.date) === v), all = L.every(e => X.ids.has(e.id)); L.forEach(e => all ? X.ids.delete(e.id) : X.ids.add(e.id)); draw(1); }, xShare: () => runX('share'), xSave: () => runX('save'),
@@ -940,9 +957,6 @@ Object.assign(A, {
 /* The phone side of the page: saving, recording, words, playing, the speech model and permissions.
    tools/page.py adds this after the page's own script. FH is the bridge to the phone. */
 
-/* what isn't in this version yet */
-Object.assign(HAS, { out: 0, trim: 0, back: 0 });
-
 const STORES = ['Costco'];
 
 /* ---------- saving ---------- */
@@ -951,10 +965,10 @@ const good = o => o && ['E', 'inv', 'gro', 'take', 'apps', 'cats', 'words'].ever
 let kept = '', edge = '';
 (() => { const t = FH.load(); if (t) { try { const o = JSON.parse(t); if (!good(o)) throw 0; S = { ...blank(), ...o }; } catch { FH.broken(); } } S = S || blank(); })();
 function save() {
-  const { sim, perm, ...o } = S, t = JSON.stringify(o); if (t !== kept && FH.save(t)) kept = t;
+  const { sim, perm, drive, bk, bkWait, ...o } = S, t = JSON.stringify(o); if (t !== kept && FH.save(t)) kept = t;
   if (PAL.bg && PAL.bg !== edge) FH.back(edge = PAL.bg);
 }
-S.sim = { net: 1, ls: 'mix', bk: 0, model: 0 }; S.perm = JSON.parse(FH.perms());
+S.sim = { net: 1, ls: 'mix', bk: 0, get: 0, model: 0 }; S.drive = ''; S.bk = S.bkWait = 0; S.perm = JSON.parse(FH.perms());
 let sizes = JSON.parse(FH.sizes());
 function size(e) { return sizes[e.id] ?? e.dur * 4000; }
 function freeNow() { sizes = JSON.parse(FH.sizes()); return mb(sizes.free); }
@@ -969,7 +983,7 @@ function watchModel() { clearInterval(MT); if (S.sim.model > 0 && S.sim.model < 
 A.dl = () => { FH.getModel(); model(); draw(1); watchModel(); };
 const MSAY = () => ({ waiting: 'Waiting for Wi-Fi', checking: 'Checking the speech model' }[MS] || `Downloading the speech model, <span id="mpc">${Math.round(S.sim.model * 100)}%</span>`);
 const bar = () => `<div class="bar"><i id="mbar" style="width:${S.sim.model * 100}%"></i></div>`;
-function banners() { return S.sim.model === 1 ? '' : `<div class="card" style="margin:2px 0 12px"><b>${S.sim.model ? MSAY() : MS === 'failed' ? 'The speech model didn’t finish downloading' : 'Speech model not downloaded'}</b><div class="sub">You can still record. Your words are written afterward.</div>${S.sim.model ? bar() : '<button class="btn o" data-a="dl">Download, 660 MB</button>'}</div>`; }
+function banners() { return (S.sim.model === 1 ? '' : `<div class="card" style="margin:2px 0 12px"><b>${S.sim.model ? MSAY() : MS === 'failed' ? 'The speech model didn’t finish downloading' : 'Speech model not downloaded'}</b><div class="sub">You can still record. Your words are written afterward.</div>${S.sim.model ? bar() : '<button class="btn o" data-a="dl">Download, 660 MB</button>'}</div>`) + (S.sim.bk ? `<div class="card" style="margin:2px 0 12px"><b class="tan">Backup hasn’t worked for 3 days</b><div class="sub">Everything is safe on this phone.</div><button class="btn o" data-a="go" data-v="backup">Open Backup</button></div>` : ''); }
 V.model = () => ({ title: 'Speech Model', html: `<div class="card"><h3>Parakeet, English</h3><div class="sub" style="margin-top:6px">${S.sim.model === 1 ? 'Downloaded, 660 MB. It writes your words on the phone, with no internet.' : S.sim.model ? MSAY() + '. If it’s interrupted, it carries on where it stopped.' : (MS === 'failed' ? 'It didn’t finish downloading. ' : 'Not downloaded, ') + '660 MB. Wi-Fi only.'}</div>${S.sim.model > 0 && S.sim.model < 1 ? bar() : ''}${S.sim.model === 0 ? '<button class="btn" data-a="dl">Download</button>' : ''}</div><p class="sub" style="margin:14px 4px">Parakeet TDT 0.6B v2 by NVIDIA, converted for phones, CC BY 4.0. Runs on sherpa-onnx (Apache 2.0) with Silero VAD (MIT).</p>` });
 
 /* ---------- permissions ---------- */
@@ -1055,7 +1069,7 @@ function ptick(now) {
 window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return back(); return 'exit'; };
 window.onShow = () => {
   allowed(); model(); watchModel(); sizes = JSON.parse(FH.sizes()); if (cur().s === 'hello') draw(1);
-  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp();
+  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp(); if (window.backIs?.()) redrawBack(); FH.driveAuto();
 };
 /* 30 days in the Trash are up */
 (() => {
@@ -1297,6 +1311,85 @@ async function getIdeas() {
 for (const e of S.E) if (e.rcp) { delete e.rcp.busy; if (e.rcp.why === 'soon') e.rcp.why = 'new'; }
 WHY.new = WHY.nokey; for (const e of S.E) if (e.rcp?.why === 'new' && !FH.hasKey('gem') && !pcAt()) e.rcp.why = 'nokey';
 setTimeout(catchUp, 1500);
+</script>
+<script>
+/* Share and Export, Trim, and the backup in the owner's own Google Drive. tools/page.py adds this after tools/ai.js. */
+
+/* ---------- share and export ---------- */
+let JOB = 0, JN = null; const day = () => new Date().toLocaleDateString('en-CA');
+const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+async function rcpFile(n, L, type, tx) { return type === 'PDF' ? { n, pdf: L.map(e => blocks(e, tx)) } : type === 'Word' ? { n, data: await b64(docx(L, tx)) } : { n, text: L.map(e => asText(e, tx)).join('\n\n\n') }; }
+async function runX(how, ok) {
+  sizes = JSON.parse(FH.sizes()); const rec = X.k === 'rec', all = xList(), L = rec ? all.filter(e => sizes[e.id]) : all, many = L.length + (rec ? L.length * (X.tx + X.rc) : 0);
+  if (!L.length) return toast(all.length ? 'That recording isn’t on this phone yet' : 'Choose something first');
+  if (!ok && how === 'share' && !X.zip && (rec || !X.one) && many > 10) return ask('That’s a Lot of Files', 'Your phone may not share this many at once. A zip puts them in one file.', [['Zip Them', '', () => { X.zip = 1; shut(); draw(1); runX(how, 1); }], ['Share Separately', 'o', () => { shut(); runX(how, 1); }]]);
+  const files = []; let zipName = '';
+  if (rec) {
+    const N = fnames(L, ''); L.forEach((e, i) => files.push({ n: N[i] + '.mp3', rec: e.id }));
+    if (X.tx) L.forEach((e, i) => { if (e.tx.length) files.push({ n: N[i] + ' Transcript.txt', text: `${name(e)}\n${dDate(e.date)}, ${dTime(e.date)}\n\n${txLines(e).join('\n')}` }); });
+    if (X.rc) for (const [i, e] of L.entries()) if (hasRcp(e) && e.rcp.R) files.push(await rcpFile(N[i] + ' Recipe.pdf', [e], 'PDF', 0));
+    if (X.zip) zipName = `Recordings ${day()}.zip`;
+  } else {
+    const ext = { PDF: '.pdf', Word: '.docx', Text: '.txt' }[X.type], N = fnames(L, ext);
+    if (L.length === 1 || X.one) files.push(await rcpFile(L.length === 1 ? N[0] : `Recipes ${day()}${ext}`, L, X.type, X.tx));
+    else { for (const [i, e] of L.entries()) files.push(await rcpFile(N[i], [e], X.type, X.tx)); if (X.zip) zipName = `Recipes ${day()}.zip`; }
+  }
+  JN = { id: ++JOB, how, L: files, left: all.length - L.length }; stopPlay();
+  if (rec) { onShut = () => { if (JN) { JN = null; FH.outStop(); toast('Cancelled. Your recordings are untouched.'); } }; asks = [shut]; sheet(`<h3>${zipName ? 'Making Your Zip' : 'Converting to MP3'}</h3><p id="cv">1 of ${files.length}</p><div class="bar"><i id="cb" style="width:0"></i></div><button class="btn o" data-a="ask" data-v="0">Cancel</button>`); } else toast('Making your file…');
+  FH.out(JOB, JSON.stringify({ files, zip: zipName }));
+}
+window.onOut = (id, st, i, part) => {
+  if (st === 'saved') return toast(i > 1 ? `${i} files saved` : 'Saved'); if (st === 'notsaved') return toast('Not saved');
+  if (!JN || JN.id !== id) return;
+  if (st === 'busy') { const f = JN.L[i], t = $('#cv'), b = $('#cb'); if (t && b && f) { t.textContent = `${i + 1} of ${JN.L.length}: ${f.n}`; b.style.width = Math.round((i + part) / JN.L.length * 100) + '%'; } return; }
+  const j = JN; JN = null; onShut = null; if (!$('#sheet').hidden) shut();
+  if (st === 'ready') { if (j.left) toast(`${plur(j.left, 'recording')} not on this phone yet`); FH.outGive(j.how === 'share'); } else if (st === 'failed') ask('Couldn’t Make the File', 'Nothing was changed. Check that there’s free space, then try again.', [['Close', '', shut]]);
+};
+
+/* ---------- trim ---------- */
+async function trimSound(e, id, a, z) {
+  if (e.busy || !FH.cut(e.id, id, a, z)) return false;
+  delete WAVES[id]; sizes = JSON.parse(FH.sizes()); return true;
+}
+
+/* ---------- backup ---------- */
+let BK = {};
+function backIs() { const t = FH.driveIs(), b = JSON.parse(t), was = JSON.stringify(BK); BK = b; S.drive = b.on ? b.email || 'Google' : ''; S.bk = b.last; S.bkWait = b.wait; S.sim.bk = b.bad ? 1 : 0; S.sim.get = b.get; return was !== t; }
+function redrawBack() { if (['backup', 'settings', 'home'].includes(cur().s) && $('#sheet').hidden && !document.activeElement?.matches('input,textarea')) draw(1); }
+let byHand = '';
+const goDrive = (op, say) => { if (byHand) return toast('One moment'); byHand = op; if (say) toast(say); FH.drive(op); };
+A.bkIn = () => goDrive('connect', 'Opening Google…');
+A.bkNow = () => { save(); goDrive('backup', 'Backing up…'); };
+A.bkOut = () => ask('Sign Out?', 'Daily backups stop until you sign in again. Backups already in your Drive stay there.', [['Sign Out', '', () => { FH.driveOff(); backIs(); shut(); draw(1); }], ['Cancel', 'o', shut]]);
+const doRestore = () => { sheet('<h3>Restoring</h3><p>Getting your last backup…</p><div class="bar"><i style="width:40%"></i></div>'); goDrive('restore'); };
+A.bkRestore = () => ask('Restore From Google Drive?', 'This brings back everything from the last backup. Anything newer on this phone is kept.', [['Restore', '', doRestore], ['Cancel', 'o', shut]]);
+const bare = () => !S.E.length && !S.inv.length && !S.gro.length;
+window.onDrive = (op, ok, info) => {
+  const hand = byHand === op; if (hand) byHand = ''; backIs();
+  if (op === 'rec') { delete WAVES[info]; sizes = JSON.parse(FH.sizes()); if (cur().id === info || cur().s === 'backup') redraw({ id: info }), redrawBack(); if (ok && !S.sim.get) toast('Your recordings are back'); return; }
+  if (!hand) return redrawBack();
+  if (!ok) { if (op === 'restore') shut(); redrawBack(); return toast(info || 'Google Drive can’t be reached'); }
+  if (op === 'connect') {
+    redrawBack(); if (!info) { toast('Signed in'); save(); return A.bkNow(); }
+    return ask(bare() ? 'Restore Your Backup?' : 'There’s a Backup in Your Drive', bare() ? 'It brings back your recipes, lists and settings, then your recordings.' : 'Restoring adds what’s in it to this phone. Anything newer on this phone is kept.', [['Restore', '', doRestore], ['Not Now', 'o', () => { FH.driveKeep(); shut(); backIs(); draw(1); }]]);
+  }
+  if (op === 'backup') { redrawBack(); return toast(info === 'empty' ? 'There’s nothing to back up yet' : S.bkWait ? 'Backed up. Recordings follow on Wi-Fi.' : 'Backed up'); }
+  let o = null; try { o = JSON.parse(FH.driveData()); } catch { } if (!good(o)) { shut(); return toast('That backup couldn’t be read'); }
+  const n = merge(o); shut(); save(); nav = [{ s: 'home' }]; if (PAL.bg) recolour(); draw(); FH.driveWant(S.E.filter(e => e.rec).map(e => e.id).join()); backIs();
+  toast(S.sim.get ? 'Your recipes are back. Recordings come next, on Wi-Fi.' : n ? 'Everything is back' : 'Everything was already here');
+};
+/* puts a backup back without touching anything that's on this phone */
+function merge(o) {
+  o = { ...blank(), ...o }; const fresh = bare(); let n = 0;
+  const add = (k, same) => { for (const x of o[k]) if (!S[k].some(y => y.id === x.id || same(x, y))) { S[k].push(x); n++; } };
+  if (fresh) S.take = []; add('E', () => 0); S.E.sort((a, b) => b.date - a.date); for (const e of S.E) if (e.rcp) delete e.rcp.busy;
+  add('inv', (x, y) => fold(x.n) === fold(y.n) && x.loc === y.loc && !!x.del === !!y.del); add('gro', (x, y) => fold(x.n) === fold(y.n)); add('take', (x, y) => fold(x.n) === fold(y.n));
+  for (const k of ['icats', 'units', 'wheres', 'stores', 'apps', 'cats', 'words']) for (const x of o[k] || []) if (!S[k].some(y => fold(y) === fold(x))) S[k].push(x);
+  for (const k of ['known', 'skip', 'food']) S[k] = k === 'food' ? Object.fromEntries(['p', 'g', 'v'].map(g => [g, [...new Set([...(S.food[g] || []), ...(o.food?.[g] || [])])]])) : { ...o[k], ...S[k] };
+  if (fresh) for (const k of ['look', 'def', 'last', 'ai', 'model', 'model2', 'told', 'used']) if (o[k] !== undefined) S[k] = o[k];
+  return n;
+}
+backIs(); FH.driveAuto();
 </script>
 <script>
 const BGS = { coal: ['#131315', 'Charcoal'], berry: ['#0f131a', 'Blueberry Black'], plum: ['#161117', 'Fig Black'], black: ['#0d0d0d', 'Near Black'] };

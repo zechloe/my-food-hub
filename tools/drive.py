@@ -231,6 +231,68 @@ assert p.js("Q.out.L.length") == 5 and "PC" in p.js("S.used")
 assert helper.LOG[-1][1].get("Authorization") == "Bearer TEST-pc-key"
 p.js("nav=[{s:'home'}];draw()")
 
+# sharing and saving
+import soundfile
+def pull(path):
+    return subprocess.run(["adb", "exec-out", "run-as", A, "cat", path], capture_output=True).stdout
+def made():
+    return [x for x in sh("run-as %s ls cache/out" % A).split("\n") if x]
+def back():
+    sh("input keyevent BACK"); time.sleep(2)
+def make(code):
+    """Makes the files, and stops before the phone's own menus open."""
+    p.js("window.__o='';window.__was=window.__was||onOut;window.onOut=(j,s,i,x)=>{if(s!='busy')__o=s;if(s=='failed')__was(j,s,i,x);else if(s=='ready'){JN=null;onShut=null;if(!$('#sheet').hidden)shut()}}")
+    t = time.time(); p.js(code); wait(p, "__o", 120, .3); assert p.js("__o") == "ready", p.js("__o"); print("made", made(), round(time.time() - t, 1), "s")
+def sound(name):
+    x, r = soundfile.read(io.BytesIO(pull("cache/out/'%s'" % name))); print(name, r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
+i = p.js("S.E[0].id"); dur = p.js("S.E[0].dur")
+make("newX('rec',[S.E[0].id]);X.tx=X.rc=1;runX('share')")
+assert len(made()) == 3
+x, r = sound([n for n in made() if n.endswith(".mp3")][0])
+assert abs(len(x) / r - dur) < .6 and abs(x).max() > .05, "the MP3 should be whole"
+p.js("window.onOut=__was;runX('share')"); wait(p, "$('#sheet').hidden&&!JN", 60); shot("12e-share"); print(top()); assert "hooser" in top() or "esolver" in top(), top(); back(); p = main_page()
+p.js("""S.E[0].rcp.R.ing=Array.from({length:30},(_,i)=>({a:'½ cup',n:'Test ingredient number '+i+', 김치찌개, crème fraîche, with a long name that has to go onto a second line',l:0}));0""")
+for t in ("PDF", "Word", "Text"):
+    make("newX('rcp',S.E.map(e=>e.id));X.type='%s';X.tx=1;runX('save')" % t)
+    f = made()[0]; b = pull("cache/out/'%s'" % f); print(f, len(b)); open("screens/export" + f[f.rindex("."):], "wb").write(b)
+    if t == "PDF":
+        import fitz
+        d = fitz.open("pdf", b); print("pages", len(d)); assert len(d) >= 3
+        for k in range(2):
+            d[k].get_pixmap(dpi=80).save("screens/export-page-%d.png" % (k + 1))
+        assert "김치찌개" in d[0].get_text() and "Test ingredient number 29" in d[0].get_text() + d[1].get_text()
+make("newX('rec',S.E.map(e=>e.id));X.zip=1;runX('save')")
+import zipfile
+z = zipfile.ZipFile(io.BytesIO(pull("cache/out/'%s'" % made()[0]))); print(z.namelist(), z.testzip()); assert len(z.namelist()) == 2 and z.testzip() is None
+p.js("window.onOut=__was;newX('rcp',[S.E[0].id]);runX('save')"); time.sleep(5); shot("12f-save"); print(top())
+sh("uiautomator dump /sdcard/u.xml"); u = sh("cat /sdcard/u.xml"); m = re.search(r'text="(?:SAVE|Save)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', u)
+assert m, u[:2000]
+sh("input tap %d %d" % ((int(m[1]) + int(m[3])) / 2, (int(m[2]) + int(m[4])) / 2)); time.sleep(4); p = main_page(); shot("12g-saved")
+print("downloads", sh("ls -l /sdcard/Download")); assert ".pdf" in sh("ls /sdcard/Download")
+
+# trimming: a new copy, then the original
+p.js("nav=[{s:'home'},{s:'list'},{s:'rec1',id:'%s'}];draw();A.trim();TR.a=3;TR.b=12;draw();0" % i); shot("12h-trim"); p.js("A.trSave();0")
+wait(p, "cur().s=='rec1'&&here().id!='%s'" % i, 20); shot("12i-trimmed"); print("trimmed", p.js("JSON.stringify([here().dur,here().tx,FH.wave(here().id).length])"))
+n = p.js("here().id"); make("newX('rec',['%s']);runX('share')" % n); x, r = sound(made()[0]); assert abs(len(x) / r - 9) < .5 and abs(x).max() > .05
+assert p.js("FH.play('%s',2,1)" % n); time.sleep(1); print("playing the copy", p.js("FH.playing()")); assert p.js("FH.playing()") > 2; p.js("FH.hush()")
+p.js("nav=[{s:'home'},{s:'list'},{s:'rec1',id:'%s'}];draw();A.trim();TR.a=0;TR.b=5;TR.copy=0;draw();A.trSave();A.ask(0);0" % n); wait(p, "E('%s').dur==5" % n, 20)
+
+# backup in the test's own Google Drive
+sh("run-as %s sh -c 'echo http://10.0.2.2:8765 > files/drive.txt'" % A)
+p.js("S.pc='http://10.0.2.2:8765';save();nav=[{s:'home'},{s:'settings'},{s:'backup'}];draw();A.bkIn()")
+wait(p, "S.bk>0&&!S.bkWait", 90); time.sleep(1); shot("12j-backup")
+have = {f[0]: f[2] for f in helper.DRIVE.values()}; print("in drive", {k: len(v) for k, v in have.items()}, "cut", helper.CUT)
+b = [v for k, v in have.items() if k.startswith("backup-")]; assert len(b) == 1 and helper.CUT
+kept = json.loads(b[0]); assert "pc" not in kept and "TEST" not in b[0].decode() and len(kept["E"]) == 3
+assert len([k for k in have if k.endswith(".ogg")]) == 3 and len([k for k in have if k.endswith(".wave")]) == 3
+for k, v in have.items():
+    if k.endswith(".ogg"):
+        assert v == pull("files/rec/%s.ogg" % k.split("-")[1]), "every recording arrives whole"
+p.js("A.bkNow()"); time.sleep(4); assert len(helper.DRIVE) == 8, "nothing goes up twice"
+print("jobs", sh("dumpsys jobscheduler | grep -E 'JOB #u0a[0-9]+/7[123]'"))
+print(sh("cmd jobscheduler run -f %s 71" % A))
+p.js("S.E=S.E.filter(e=>e.id!='%s');nav=[{s:'home'}];draw()" % n)
+
 # closed and opened again, everything is still there
 sh("am force-stop " + A)
 sh("am start -W -n %s/.MainActivity" % A)
@@ -249,3 +311,16 @@ p.js("A.hub('settings')"); shot("15-settings"); p.js("$('#view').scrollTop=9999"
 p.js("S.E[0].recDel=Date.now();A.purge(S.E[0].id+'|rec');A.ask(0)"); time.sleep(1)
 assert i not in files(), "the sound should be deleted"
 sh("input keyevent HOME"); time.sleep(2); sh("input swipe 540 1900 540 400 200"); time.sleep(2); shot("17-app-icon")
+
+# a new phone: everything comes back from the backup
+sh("pm clear " + A); time.sleep(1)
+sh("run-as %s sh -c 'mkdir -p files; echo http://10.0.2.2:8765 > files/drive.txt'" % A)
+sh("am start -W -n %s/.MainActivity" % A); p = main_page(); time.sleep(2)
+assert p.js("S.E.length+S.inv.length") == 0
+p.js("S.hi=1;nav=[{s:'home'},{s:'settings'},{s:'backup'}];draw();A.bkIn()"); wait(p, "/Restore Your Backup/.test($('#sheet').textContent)", 30); shot("18-restore")
+p.js("A.ask(0)"); wait(p, "S.E.length==3&&!S.sim.get", 90); time.sleep(1); shot("19-restored")
+print("back", p.js("JSON.stringify([S.E.map(e=>[name(e),e.dur,size(e)]),S.take.length,hasKey=FH.hasKey('gem')])"), files())
+assert files().count(".ogg") == 3 and files().count(".wave") == 3
+assert p.js("FH.play(S.E[0].id,1,1)"); time.sleep(1); assert p.js("FH.playing()") > 1; p.js("FH.hush()")
+assert p.js("S.E[0].tx.length>0&&S.E.some(e=>e.rcp&&e.rcp.R)")
+assert len([1 for f in helper.DRIVE.values() if f[0].startswith("backup-")]) <= 2

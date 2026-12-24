@@ -6,3 +6,5 @@ local.properties
 *.keystore
 app/libs/
 screens/
+app/src/main/cpp/lame/
+app/.cxx/

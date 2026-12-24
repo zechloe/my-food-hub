@@ -6,7 +6,9 @@
 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, [converted](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8) to a smaller format | Writing down speech. Downloaded by the app, not included here | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Finding where speech starts and stops | MIT |
 | [SheetJS Community Edition](https://sheetjs.com) 0.18.5 | Importing Excel files | Apache 2.0 |
-| Kotlin standard library | Needed by sherpa-onnx | Apache 2.0 |
+| [LAME](https://lame.sourceforge.io) 3.99.5, unchanged, as a library of its own (libmp3.so) | Making MP3 files | [LGPL 2.0](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html). `tools/mp3.sh` fetches its source, and `app/src/main/cpp` builds it |
+| Google Play services, sign-in | Signing in to the owner's Google Drive | Android Software Development Kit License |
+| AndroidX Core, Kotlin standard library | Sharing files, and needed by sherpa-onnx | Apache 2.0 |
 
 The full Apache 2.0 licence is at https://www.apache.org/licenses/LICENSE-2.0
 
