@@ -14,7 +14,8 @@ import java.security.MessageDigest;
 
 /** The speech model, Parakeet for English. Downloaded once, on Wi-Fi, by the phone's own download manager, which carries on if it's interrupted. */
 final class Model {
-    private static final String FROM = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/";
+    /** One exact version, so a later change to the files can't break the download. */
+    private static final String FROM = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/";
     private static final String[] NAME = {"encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"};
     private static final long[] SIZE = {652282309L, 7257753L, 1739080L, 9384L};
     private static final String[] SHA = {
