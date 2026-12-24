@@ -6,6 +6,7 @@ import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -108,5 +109,79 @@ final class Opus {
         } finally {
             x.release();
         }
+    }
+
+    /** A few seconds of a recording as a WAV file, for Second Listen. */
+    static byte[] clip(File f, double from, double to) throws IOException {
+        from = Math.max(0, from);
+        to = Math.min(to, from + 45);
+        ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+        int rate = Rec.RATE;
+        if (f.getName().endsWith(".wav")) {
+            try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+                long a = Rec.HEAD + (long) (from * Rec.RATE) * 2, z = Math.min(r.length(), Rec.HEAD + (long) (to * Rec.RATE) * 2);
+                if (z <= a) throw new IOException("empty");
+                byte[] b = new byte[(int) (z - a)];
+                r.seek(a);
+                r.readFully(b);
+                pcm.write(b);
+            }
+        } else {
+            MediaExtractor x = new MediaExtractor();
+            MediaCodec d = null;
+            try {
+                x.setDataSource(f.getPath());
+                x.selectTrack(0);
+                MediaFormat m = x.getTrackFormat(0);
+                d = MediaCodec.createDecoderByType(m.getString(MediaFormat.KEY_MIME));
+                d.configure(m, null, null, 0);
+                d.start();
+                rate = 48000;
+                int channels = 1;
+                x.seekTo((long) (from * 1e6), MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                boolean fed = false;
+                long began = System.currentTimeMillis();
+                while (System.currentTimeMillis() - began < 30000) {
+                    if (!fed) {
+                        int i = d.dequeueInputBuffer(5000);
+                        if (i >= 0) {
+                            int n = x.readSampleData(d.getInputBuffer(i), 0);
+                            long t = x.getSampleTime();
+                            fed = n < 0 || t > to * 1e6;
+                            d.queueInputBuffer(i, 0, fed ? 0 : n, fed ? 0 : t, fed ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+                            if (!fed) x.advance();
+                        }
+                    }
+                    int o = d.dequeueOutputBuffer(info, 5000);
+                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        rate = d.getOutputFormat().getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                        channels = d.getOutputFormat().getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    }
+                    if (o < 0) continue;
+                    ByteBuffer b = d.getOutputBuffer(o);
+                    if (info.size > 0 && info.presentationTimeUs >= from * 1e6 - 20000) {
+                        byte[] a = new byte[info.size];
+                        b.position(info.offset);
+                        b.get(a);
+                        for (int k = 0; k + 1 < a.length; k += 2 * channels) pcm.write(a, k, 2);
+                    }
+                    d.releaseOutputBuffer(o, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                }
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            } finally {
+                if (d != null) d.release();
+                x.release();
+            }
+        }
+        byte[] h = Rec.header(pcm.size() / 2);
+        ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(24, rate).putInt(28, rate * 2);
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        all.write(h);
+        pcm.writeTo(all);
+        Log.i("MyFoodHub", "clip " + pcm.size() / 2.0 / rate + " s at " + rate);
+        return all.toByteArray();
     }
 }

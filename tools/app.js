@@ -2,7 +2,7 @@
    tools/page.py adds this after the page's own script. FH is the bridge to the phone. */
 
 /* what isn't in this version yet */
-Object.assign(HAS, { ai: 0, out: 0, trim: 0, back: 0 });
+Object.assign(HAS, { out: 0, trim: 0, back: 0 });
 
 const STORES = ['Costco'];
 
@@ -77,15 +77,15 @@ A.rstop = () => { pauseRec(); R.play = 0; R.pos = R.dur; D = D || { title: '', c
 function dropRec() { FH.recDiscard(); }
 function dropSound(e) { stopPlay(); FH.recDelete(e.id); }
 function saveRec() {
-  const e = { id: R.id, title: D.title.trim(), named: !!D.title.trim(), date: R.at, dur: Math.max(1, R.dur), cat: D.cat, tags: D.tags, setup: R.setup, ai: R.setup.ai, used: '', rec: { ok: 1 }, recDel: 0, rcpDel: 0, tx: [], ans: {}, cui: '', eff: '', rcp: { st: 'wait', why: 'soon', R: null } };
+  const e = { id: R.id, title: D.title.trim(), named: !!D.title.trim(), date: R.at, dur: Math.max(1, R.dur), cat: D.cat, tags: D.tags, setup: R.setup, ai: R.setup.ai, used: '', rec: { ok: 1 }, recDel: 0, rcpDel: 0, tx: [], ans: {}, cui: '', eff: '', rcp: { st: 'wait', why: 'new', R: null } };
   if (!e.title && e.setup.making) e.title = cap(e.setup.making);
   S.sim.model === 1 ? e.busy = 1 : e.txWait = true;
-  S.E.unshift(e); save(); FH.recSave(); R = null; H.tab = 'recordings'; H.q = ''; H.f = none(); nav = [{ s: 'home' }, { s: 'list' }, { s: 'rec1', id: e.id }]; draw();
+  S.E.unshift(e); save(); FH.recSave(); R = null; H.tab = 'recipes'; H.q = ''; H.f = none(); nav = [{ s: 'home' }, { s: 'list' }, { s: 'recipe', id: e.id }]; draw();
 }
 /* the phone has finished the words of a saved recording */
 function finish1(e) {
   const j = FH.recMeta(e.id), o = j && JSON.parse(j); if (!o) { delete e.busy; e.txWait = false; return; }
-  if (o.st === 'small' || o.st === 'done') { e.tx = o.tx.some(l => l.x) ? o.tx : []; e.dur = Math.max(1, o.dur); delete e.busy; e.txWait = false; }
+  if (o.st === 'small' || o.st === 'done') { e.tx = o.tx.some(l => l.x) ? o.tx : []; e.dur = Math.max(1, o.dur); delete e.busy; e.txWait = false; if (hasRcp(e) && e.rcp.st === 'wait') setTimeout(catchUp); }
   else if (S.sim.model === 1) { e.busy = 1; e.txWait = false; } else { delete e.busy; e.txWait = true; }
 }
 function finished() { S.E.filter(e => e.rec && (e.busy || e.txWait)).forEach(e => { finish1(e); redraw(e); }); }
@@ -116,7 +116,7 @@ function ptick(now) {
 window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return back(); return 'exit'; };
 window.onShow = () => {
   allowed(); model(); watchModel(); sizes = JSON.parse(FH.sizes()); if (cur().s === 'hello') draw(1);
-  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished();
+  if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp();
 };
 /* 30 days in the Trash are up */
 (() => {
