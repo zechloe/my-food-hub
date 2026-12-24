@@ -525,7 +525,7 @@ const recs = () => S.E.filter(e => e.rec && !e.recDel), space = () => recs().red
 const ago = t => { const h = (Date.now() - t) / 36e5; return h < .05 ? 'Just now' : h < 1 ? Math.round(h * 60) + ' minutes ago' : h < 24 ? plur(Math.round(h), 'hour') + ' ago' : dShort(t); };
 V.settings = () => ({ title: 'Settings', html: `
 <h2>Cooking</h2><div class="card list" style="margin-top:4px">${goRow('My Defaults', `Cooking for ${S.def.for}, ${MEAS[S.def.meas]}`, 'go', 'defaults')}${goRow('My Kitchen Words', plur(S.words.length, 'word'), 'go', 'words')}</div>
-<h2>${HAS.ai ? 'AI and Speech' : 'Speech'}</h2><div class="card list" style="margin-top:4px">${HAS.ai ? goRow('AI', S.used ? 'Last used: ' + S.used : 'Not set up yet', 'go', 'ai') : ''}${goRow('Speech Model', S.sim.model === 1 ? 'Downloaded, 660 MB' : S.sim.model ? 'Downloading' : 'Not downloaded', 'go', 'model')}</div>
+<h2>${HAS.ai ? 'AI and Speech' : 'Speech'}</h2><div class="card list" style="margin-top:4px">${HAS.ai ? goRow('AI', S.used ? 'Last used: ' + S.used : keyOn('gem') ? 'Gemini is ready' : keyOn('pc') ? 'Your PC is ready' : 'Not set up yet', 'go', 'ai') : ''}${goRow('Speech Model', S.sim.model === 1 ? 'Downloaded, 660 MB' : S.sim.model ? 'Downloading' : 'Not downloaded', 'go', 'model')}</div>
 <h2>App</h2><div class="card list" style="margin-top:4px">${goRow('Appearance', palNow(), 'go', 'look')}${goRow('Phone Permissions', PERMS.every(x => S.perm[x[0]]) ? 'All allowed' : 'Not all allowed', 'go', 'hello')}${goRow('Help', 'What each tool does', 'go', 'help')}</div>
 ${HAS.out ? `<div class="card list own">${goRow('Export', 'Recipes or recordings', 'xOpen')}</div>` : ''}
 <div class="card list own">${goRow('Trash', plur(trash().length, 'item'), 'go', 'trash')}</div>
