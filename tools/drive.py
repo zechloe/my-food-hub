@@ -84,6 +84,7 @@ p.js("A.rstop();A.saveRec()")
 time.sleep(2)
 shot("04-waiting-for-model")
 assert p.js("!!S.E[0].txWait"), "should be waiting"
+tries = 0
 t = time.time()
 for _ in range(180):
     m = p.js("FH.model()")
@@ -91,7 +92,9 @@ for _ in range(180):
         break
     if _ % 6 == 0:
         print("model", m, flush=True)
-    assert not m.startswith("failed"), "the download failed"
+    if m.startswith("failed"): # the server is sometimes busy, so press Download again, like a person would
+        tries += 1; print("download failed, again", flush=True); assert tries < 5, "the download failed"
+        time.sleep(20); p.js("A.dl()")
     time.sleep(5)
 print("model ready after", round(time.time() - t), "s")
 assert m.startswith("ready")
