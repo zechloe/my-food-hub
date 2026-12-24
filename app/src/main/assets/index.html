@@ -140,6 +140,7 @@ canvas{display:block;width:100%;touch-action:none}
 .card.own{margin-top:6px}
 .help p{margin:4px 0 0}.help ul{list-style:disc;margin:8px 0 0;padding-left:20px;color:var(--sub);font-size:15px;line-height:1.4}.help li+li{margin-top:4px}
 .tag.prH{background:#c46a64;color:#141416}.tag.prM{background:#b88946;color:#141416}.tag.prL{background:#5f9b6c;color:#141416}
+#nd b i{font-style:normal;animation:nfade 3s ease-in-out infinite}@keyframes nfade{0%,100%{opacity:1}50%{opacity:.22}}@media(prefers-reduced-motion:reduce){#nd b i{animation:none}}
 </style>
 </head><body>
 <div id="app">
@@ -837,28 +838,28 @@ V.eat = () => ({
   foot: `<button class="btn big" data-a="ideas" ${ready() ? '' : 'disabled'}>Get Ideas</button>`
 });
 V.ideas = () => {
-  const o = Q.out; if (o.busy) return { title: Q.mode === 'take' ? 'Takeout Ideas' : 'Ideas', html: '<div id="nd" role="status"><canvas aria-hidden="true"></canvas><b>Noodling</b></div>', after: noodle };
+  const o = Q.out; if (o.busy) return { title: Q.mode === 'take' ? 'Takeout Ideas' : 'Ideas', html: '<div id="nd" role="status"><canvas aria-hidden="true"></canvas>' + nword() + '</div>', after: noodle };
   return { title: Q.mode === 'take' ? 'Takeout Ideas' : 'Ideas', html: o.why ? `<div class="card"><b>${o.why}</b><button class="btn" data-a="${o.set ? 'go' : 'ideas'}" data-v="ai">${o.set ? 'Open AI Settings' : 'Try Again'}</button><button class="btn o" data-a="toWheel">Open Meal Wheel</button></div>` : o.L.map((x, i) => `<button class="card idc" data-a="idea" data-v="${i}"><span class="g"><h3 style="font-size:21px">${esc(x.name)}</h3><span style="display:block;margin:4px 0 10px">${esc(x.idea)}</span>${ideaTags(x)}</span>${ico('chev', 20)}</button>`).join(''), foot: o.why ? '' : '<div class="two"><button class="btn c fit" data-a="back">Back</button><button class="btn fit" data-a="ideas">More Ideas</button></div>' };
 };
 const ideaTags = x => [x.cuisine, x.effort && x.effort + ' Effort'].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
 V.idea = c => { const x = c.x, have1 = c.take && takes().some(t => fold(t.n) === fold(x.name)); return { title: c.take ? 'Takeout Idea' : 'Idea', html: `<div style="font:800 26px/1.15 var(--head);color:#fff;padding:2px 4px 6px">${esc(x.name)}</div><div style="margin:2px 4px 12px">${esc(x.idea)}</div><div style="margin:0 4px">${ideaTags(x)}</div>${c.take || !x.foods.length ? '' : `<div class="card"><h3>Ingredients</h3>${x.foods.map(f => { const i = homeFood(f); return `<div class="r2"><span class="g">${esc(f)}</span>${i ? `<span class="sub">${esc(place(i))}</span>` : ''}</div>`; }).join('')}</div>`}`, foot: c.take && have1 ? '<button class="btn c fit" style="margin-block:0" data-a="back">Back</button>' : `<div class="two"><button class="btn c fit" data-a="back">Back</button>${c.take ? '<button class="btn fit" data-a="ideaTake">Add to My List</button>' : '<button class="btn fit" data-a="ideaRcp">Add as Recipe</button>'}</div>` }; };
 const NLINES = 1;
-const ROUTES = { 2: [[0, [490, 460], [418, 376], [380, 320], [330, 257], [290, 222], [200, 177], [120, 142], [0, 112], [-70, 98]], [1.5, [-70, 640], [10, 702], [60, 735], [130, 757], [200, 762], [290, 747], [360, 725], [429, 673], [500, 610]]],
-  3: [[0, [495, 110], [420, 70], [360, 57], [290, 72], [190, 110], [105, 150], [55, 195], [0, 265], [-60, 345]], [1, [495, 640], [418, 585], [396, 500], [370, 405], [330, 310], [275, 215], [200, 130], [150, 103], [60, 75], [0, 58], [-70, 42]], [.5, [-70, 800], [10, 822], [60, 835], [130, 843], [220, 828], [330, 795], [390, 762], [429, 732], [500, 670]]] };
-function route(P, w, h) {
-  const p = P.map(q => [q[0] / 429 * w, q[1] / 905 * h]), out = [[...p[0], 0]];
-  for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c; for (let k = 1; k <= 24; k++) { const t = k / 24, m = n => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t), x = m(0), y = m(1), l = out[out.length - 1]; out.push([x, y, l[2] + Math.hypot(x - l[0], y - l[1])]); } }
-  const len = out[out.length - 1][2]; return { len, at: s => { let lo = 0, hi = out.length - 1; while (hi - lo > 1) { const m = lo + hi >> 1; out[m][2] <= s ? lo = m : hi = m; } const a = out[lo], b = out[hi], f = (s - a[2]) / (b[2] - a[2] || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; } };
-}
+const nword = () => `<b aria-label="Noodling">${[...'Noodling'].map((l, i) => `<i aria-hidden="true" style="animation-delay:${(i * .19 - 3).toFixed(2)}s">${l}</i>`).join('')}</b>`;
 function noodle(n = NLINES) {
-  const c = $('#nd canvas'), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1, g = c.getContext('2d'), LIFE = n > 1 ? 7 : 12, s0 = Math.random() * 60; c.width = w * r; c.height = h * r; g.scale(r, r); g.lineCap = 'butt'; g.lineJoin = 'round';
-  const curl = u => { const th = u * 3.1 + .9 * Math.sin(u * .53) + .5 * Math.sin(u * 1.27), rad = 25 + 9 * Math.sin(u * .71) + 5 * Math.sin(u * 1.63 + 2); return [rad * Math.cos(th) + .6 * Math.sin(u * 8.1), rad * (.85 + .25 * Math.sin(u * .9)) * Math.sin(th) + .6 * Math.cos(u * 6.7)]; };
-  const round = t => { const u = t + s0, ph = u * .21 + .35 * Math.sin(u * .33), ex = w / 2 - 58 + 10 * Math.sin(u * .47), ey = h * .3 + h * .07 * Math.sin(u * .39 + 1), k = curl(u); return [w / 2 + ex * Math.cos(ph) + k[0], h * .485 + ey * Math.sin(ph) + k[1]]; };
-  const line = (t, at) => { const N1 = 120, M = 5; for (let i = 0; i < N1; i++) { let on = 0; g.globalAlpha = Math.min(1, Math.pow((i + 1) / N1 * 1.55, 1.5)); g.beginPath(); for (let j = 0; j <= M; j++) { const q = at(t - LIFE * (1 - (i + j / M) / N1)); if (!q) on = 0; else if (on) g.lineTo(q[0], q[1]); else { g.moveTo(q[0], q[1]); on = 1; } } g.stroke(); } };
-  const V = 42, R1 = (ROUTES[n] || []).map(([wait1, ...P]) => ({ wait1, ...route(P, w, h) })), LAP = R1.length ? Math.max(...R1.map(x => x.len)) / V * .8 : 0, seeds = {};
-  const pass = (x, k, lap) => { const u0 = seeds[k + '|' + lap] ??= Math.random() * 200; return t => { const v = t - lap * LAP - x.wait1, s = v * V; if (s < 0 || s > x.len) return null; const p = x.at(s), q = curl(v + u0); return [p[0] + q[0], p[1] + q[1]]; }; };
-  const paint = t => { g.clearRect(0, 0, w, h); g.strokeStyle = PAL.acc; g.lineWidth = 3; if (!R1.length) line(12 + t, round); else R1.forEach((x, k) => { const lap = Math.floor((t + 2 - x.wait1) / LAP); for (const l of [lap - 1, lap]) if (l >= 0) line(t + 2, pass(x, k, l)); }); g.globalAlpha = 1; };
-  const t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, f = now => { if (!c.isConnected) return; paint(still && n > 1 ? 7 : (now - t0) / 1000 * 1.8); if (!still) requestAnimationFrame(f); }; f(t0);
+  const c = $('#nd canvas'), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1, g = c.getContext('2d'), LIFE = [12, 12, 11, 9.5][n], s0 = Math.random() * 60; c.width = w * r; c.height = h * r; g.scale(r, r); g.lineCap = 'butt'; g.lineJoin = 'round';
+  const one = t => { const u = t + s0, th = u * 3.1 + .9 * Math.sin(u * .53) + .5 * Math.sin(u * 1.27), rad = 25 + 9 * Math.sin(u * .71) + 5 * Math.sin(u * 1.63 + 2), ph = u * .21 + .35 * Math.sin(u * .33), ex = w / 2 - 58 + 10 * Math.sin(u * .47), ey = h * .3 + h * .07 * Math.sin(u * .39 + 1); return [w / 2 + ex * Math.cos(ph) + rad * Math.cos(th) + .6 * Math.sin(u * 8.1), h * .485 + ey * Math.sin(ph) + rad * (.85 + .25 * Math.sin(u * .9)) * Math.sin(th) + .6 * Math.cos(u * 6.7)]; };
+  const from = Math.random() * 6.28, more = Array.from({ length: n > 1 ? n : 0 }, (_, k) => {
+    const late = k * .9, lean = (k - (n - 1) / 2) * .5;
+    const trip = u0 => t => { const v = t - late; if (v < 0) return null;
+      const u = v + u0, ph = from + Math.PI * 2 * k / n + v * .25 + .16 * Math.sin(v * .4), far = 1 + 1.5 * Math.exp(-v * .62), th = u * 2.75 + .45 * Math.sin(u * .47) + .22 * Math.sin(u * 1.1), rad = 32 + 7 * Math.sin(u * .61) + 3 * Math.sin(u * 1.37 + 2);
+      const x = w * (.31 + .07 * Math.sin(u * .37)) * far * Math.cos(ph), y = h * (.28 + .06 * Math.sin(u * .31 + 1)) * far * Math.sin(ph), a = lean + .12 * Math.sin(u * .23);
+      return [w / 2 + x * Math.cos(a) - y * .55 * Math.sin(a) + rad * Math.cos(th), h * .485 + x * .55 * Math.sin(a) + y * Math.cos(a) + rad * (.92 + .1 * Math.sin(u * .5)) * Math.sin(th)]; };
+    const tight = at => { let m = 1e9, a, b; for (let t = late + .3; t < 30; t += .05) { const c1 = at(t); if (a && b && Math.abs(c1[0] - w / 2) < w / 2) { const p = Math.hypot(b[0] - a[0], b[1] - a[1]), q = Math.hypot(c1[0] - b[0], c1[1] - b[1]), z = Math.hypot(c1[0] - a[0], c1[1] - a[1]), ar = Math.abs((b[0] - a[0]) * (c1[1] - a[1]) - (b[1] - a[1]) * (c1[0] - a[0])); m = Math.min(m, p * q * z / (2 * ar || 1e-9)); } a = b; b = c1; } return m; };
+    let best = null, most = -1; for (let i = 0; i < 18 && most < 8; i++) { const at = trip(Math.random() * 200), m = tight(at); if (m > most) { most = m; best = at; } } return best;
+  });
+  const line = (t, at) => { const N1 = 130, M = 5; for (let i = 0; i < N1; i++) { let on = 0; g.globalAlpha = Math.min(1, Math.pow((i + 1) / N1 * 1.55, 1.5)); g.beginPath(); for (let j = 0; j <= M; j++) { const q = at(t - LIFE * (1 - (i + j / M) / N1)); if (!q) on = 0; else if (on) g.lineTo(q[0], q[1]); else { g.moveTo(q[0], q[1]); on = 1; } } g.stroke(); } };
+  const paint = t => { g.clearRect(0, 0, w, h); g.strokeStyle = PAL.acc; g.lineWidth = 3; more.length ? more.forEach(at => line(t + .5, at)) : line(12 + t, one); g.globalAlpha = 1; };
+  const t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, f = now => { if (!c.isConnected) return; paint(still ? 9 : (now - t0) / 1000 * 1.8); if (!still) requestAnimationFrame(f); }; f(t0);
 }
 Object.assign(A, {
   hub: v => { if (v === 'list') { H.q = ''; H.f = none(); H.sel = null; } if (v === 'wheel') fillWheel(); if (v === 'inv') F = { ...F, loc: 'All', q: '', cat: '', pr: '', store: '', sel: null }; if (v === 'takeout') TQ = ''; if (v === 'gro') { GQ = ''; recAll = 0; } go(v); },
