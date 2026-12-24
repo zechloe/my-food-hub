@@ -106,6 +106,7 @@ shot("05-first-finished")
 # live words, in the background and with the screen off
 p.js("newSetup();N.making='creamy pasta';startRec()")
 time.sleep(9)
+wait(p, "R.lines.filter(l=>l.x).length>0", 45) # the test phone is sometimes slow
 shot("06-live-words")
 live = p.js("R.lines.filter(l=>l.x).length")
 print("live lines at", p.js("R.pos"), live)
