@@ -238,7 +238,11 @@ p.js("nav=[{s:'home'}];draw()")
 # sharing and saving
 import soundfile
 def pull(path):
-    return subprocess.run(["adb", "exec-out", "run-as", A, "cat", path], capture_output=True).stdout
+    b = subprocess.run(["adb", "exec-out", "run-as", A, "cat", path], capture_output=True).stdout
+    if b[:5] == b"cat: ": # some versions of adb split a name at its spaces
+        b = subprocess.run(["adb", "exec-out", "run-as %s cat '%s'" % (A, path)], capture_output=True).stdout
+    assert b[:5] != b"cat: ", b
+    return b
 def made():
     return [x for x in sh("run-as %s ls cache/out" % A).split("\n") if x]
 def back():
@@ -248,14 +252,14 @@ def make(code):
     p.js("window.__o='';window.__was=window.__was||onOut;window.onOut=(j,s,i,x)=>{if(s!='busy')__o=s;if(s=='failed')__was(j,s,i,x);else if(s=='ready'){JN=null;onShut=null;if(!$('#sheet').hidden)shut()}}")
     t = time.time(); p.js(code); wait(p, "__o", 120, .3); assert p.js("__o") == "ready", p.js("__o"); print("made", made(), round(time.time() - t, 1), "s")
 def sound(name):
-    b = pull("cache/out/'%s'" % name); print(name, len(b), b[:12].hex(), flush=True)
+    b = pull("cache/out/%s" % name); print(name, len(b), b[:12].hex(), flush=True)
     open("sound.mp3", "wb").write(b)
     try:
         x, r = soundfile.read("sound.mp3")
     except Exception as e: # read it with the computer's own player instead
         import base64; print("can't read it:", e); print("MP3", base64.b64encode(b).decode()); raise
     print(r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
-    x, r = soundfile.read(io.BytesIO(pull("cache/out/'%s'" % name))); print(name, r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
+    x, r = soundfile.read(io.BytesIO(pull("cache/out/%s" % name))); print(name, r, round(len(x) / r, 2), "s, loudest", round(float(abs(x).max()), 2)); return x, r
 i = p.js("S.E[0].id"); dur = p.js("S.E[0].dur")
 make("newX('rec',[S.E[0].id]);X.tx=X.rc=1;runX('share')")
 assert len(made()) == 3
@@ -265,7 +269,7 @@ p.js("window.onOut=__was;runX('share')"); wait(p, "$('#sheet').hidden&&!JN", 60)
 p.js("""S.E[0].rcp.R.ing=Array.from({length:30},(_,i)=>({a:'½ cup',n:'Test ingredient number '+i+', 김치찌개, crème fraîche, with a long name that has to go onto a second line',l:0}));0""")
 for t in ("PDF", "Word", "Text"):
     make("newX('rcp',S.E.map(e=>e.id));X.type='%s';X.tx=1;runX('save')" % t)
-    f = made()[0]; b = pull("cache/out/'%s'" % f); print(f, len(b)); open("screens/export" + f[f.rindex("."):], "wb").write(b)
+    f = made()[0]; b = pull("cache/out/%s" % f); print(f, len(b)); open("screens/export" + f[f.rindex("."):], "wb").write(b)
     if t == "PDF":
         import fitz
         d = fitz.open("pdf", b); print("pages", len(d)); assert len(d) >= 3
@@ -274,7 +278,7 @@ for t in ("PDF", "Word", "Text"):
         assert "김치찌개" in d[0].get_text() and "Test ingredient number 29" in d[0].get_text() + d[1].get_text()
 make("newX('rec',S.E.map(e=>e.id));X.zip=1;runX('save')")
 import zipfile
-z = zipfile.ZipFile(io.BytesIO(pull("cache/out/'%s'" % made()[0]))); print(z.namelist(), z.testzip()); assert len(z.namelist()) == 2 and z.testzip() is None
+z = zipfile.ZipFile(io.BytesIO(pull("cache/out/%s" % made()[0]))); print(z.namelist(), z.testzip()); assert len(z.namelist()) == 2 and z.testzip() is None
 p.js("window.onOut=__was;newX('rcp',[S.E[0].id]);runX('save')"); time.sleep(5); shot("12f-save"); print(top())
 sh("uiautomator dump /sdcard/u.xml"); u = sh("cat /sdcard/u.xml"); m = re.search(r'text="(?:SAVE|Save)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', u)
 assert m, u[:2000]
