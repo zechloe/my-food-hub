@@ -307,6 +307,25 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* Gemini and the PC */
+
+        @JavascriptInterface
+        public boolean putKey(String which, String key) {
+            return Ai.put(MainActivity.this, "pc".equals(which) ? "pc" : "gem", key);
+        }
+
+        @JavascriptInterface
+        public boolean hasKey(String which) {
+            return Ai.has(MainActivity.this, "pc".equals(which) ? "pc" : "gem");
+        }
+
+        /** Answers through onAi(id, status, text). */
+        @JavascriptInterface
+        public void ai(String id, String json) {
+            Ai.ask(getApplicationContext(), id, json, (i, status, text) -> runOnUiThread(() ->
+                    run("window.onAi&&onAi(" + JSONObject.quote(i) + "," + status + "," + JSONObject.quote(text) + ")")));
+        }
+
         /* the speech model */
 
         @JavascriptInterface

@@ -193,6 +193,44 @@ ogg = subprocess.run(["adb", "exec-out", "run-as", A, "cat", "files/rec/%s.ogg" 
 import base64
 print("OGG", base64.b64encode(ogg).decode())
 
+# recipes, a second listen and ideas, with the test's own answers in Google's and the PC's place
+import helper, wave, io
+helper.start()
+sh("run-as %s sh -c 'echo http://10.0.2.2:8765/v1beta/models/ > files/google.txt'" % A)
+assert "10.0.2.2" in sh("run-as %s cat files/google.txt" % A)
+print("waiting recipes", p.js("JSON.stringify(S.E.map(e=>e.rcp))"))
+assert p.js("S.E[0].rcp.st+S.E[0].rcp.why") == "waitnokey"
+p.js("A.go('ai');A.aiKey('gem')"); p.js("$('#aik').value='bad-key'"); p.js("A.ask(0)")
+wait(p, "/Didn.t Accept/.test($('#sheet').textContent)", 20)
+p.js("A.ask(0)"); p.js("$('#aik').value='TEST-google-key'"); shot("12a-key"); p.js("A.ask(0)")
+wait(p, "/Your Words and Google/.test($('#sheet').textContent)", 20); p.js("A.ask(0)")
+wait(p, "S.E.every(e=>e.rcp&&e.rcp.st=='draft')", 60)
+path, head, body = [x for x in helper.LOG if x[0].endswith(":generateContent")][0]
+print("asked", path, len(body), {k: v for k, v in head.items() if k.lower() not in ("x-goog-api-key",)})
+assert "cup" in body.decode().lower() and head.get("x-goog-api-key") == "TEST-google-key"
+keys = sh("run-as %s cat shared_prefs/keys.xml" % A)
+assert "TEST-google-key" not in keys and "gem" in keys, "the key must be locked"
+assert "TEST-google-key" not in sh("run-as %s cat files/data/state.json" % A)
+p.js("shut();nav=[{s:'home'},{s:'recipe',id:S.E[0].id}];draw()"); shot("12b-recipe")
+print("recipe screen", p.js("cur().s"), p.js("JSON.stringify(S.E[0].rcp.R)"))
+q = p.js("""(()=>{const b=[...document.querySelectorAll('[data-a=listen2]')][0];if(!b)return 0;b.click();return 1})()""")
+assert q, "no Second Listen button"
+p.js("A.ask(0)"); wait(p, "S.E[0].rcp.R.qs.some(q=>q.heard)", 30)
+clip = json.loads(helper.LOG[-1][2])["contents"][0]["parts"][1]["inlineData"]
+w = wave.open(io.BytesIO(base64.b64decode(clip["data"])))
+print("clip", clip["mimeType"], w.getframerate(), w.getnchannels(), round(w.getnframes() / w.getframerate(), 2), "s")
+import numpy
+x = numpy.frombuffer(w.readframes(w.getnframes()), dtype="int16"); print("loudest", abs(x.astype(int)).max())
+assert 1 < len(x) / w.getframerate() < 60 and abs(x.astype(int)).max() > 1000, "the clip should have sound in it"
+time.sleep(1); shot("12c-second-listen")
+# the free limit is used up, so the PC writes it
+helper.MODE["gem"] = "limit"
+p.js("S.pc='http://10.0.2.2:8765';FH.putKey('pc','TEST-pc-key');Q.mode='use';Q.use=['Tofu'];getIdeas();0")
+wait(p, "Q.out&&!Q.out.busy", 60); print("ideas", p.js("JSON.stringify([Q.out.L&&Q.out.L.length,Q.out.why,S.used])")); shot("12d-ideas")
+assert p.js("Q.out.L.length") == 5 and "PC" in p.js("S.used")
+assert helper.LOG[-1][1].get("Authorization") == "Bearer TEST-pc-key"
+p.js("nav=[{s:'home'}];draw()")
+
 # closed and opened again, everything is still there
 sh("am force-stop " + A)
 sh("am start -W -n %s/.MainActivity" % A)

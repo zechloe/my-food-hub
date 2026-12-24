@@ -24,7 +24,7 @@ app = read("app.js")
 app, n = re.subn(r'<div class="ver">[^<]*</div>', '<div class="ver">My Food Hub ${FH.version()}</div>', app)
 assert n == 1
 js = [tidy(read(f)) for f in ("data.js", "fooddata.js", "logos.js")]
-js += ["let PAL = {};\n", "let S;\n", tidy(app), tidy(read("food.js")), (here / "app.js").read_text(encoding="utf-8"), tidy(read("look.js"))]
+js += ["let PAL = {};\n", "let S;\n", tidy(app), tidy(read("food.js")), (here / "app.js").read_text(encoding="utf-8"), (here / "ai.js").read_text(encoding="utf-8"), tidy(read("look.js"))]
 page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -47,6 +47,8 @@ for bad in ("For Testing", "For testing", "Sample", "sample", "pretend", "Preten
     hits = [m.start() for m in re.finditer(re.escape(bad), page)]
     if bad == "@":
         hits = [i for i in hits if not re.match(r"@(media|keyframes|font-face|supports)", page[i:])]
+    if bad == "https://":  # the page only completes an address that was typed
+        hits = [i for i in hits if not page[i:].startswith("https://' + a")]
     assert not hits, (bad, page[max(0, hits[0] - 80):hits[0] + 80])
 out = here.parent / "app/src/main/assets/index.html"
 out.parent.mkdir(parents=True, exist_ok=True)
