@@ -123,10 +123,11 @@ def recipe(h, i):
     if not h.js("$('#sheet').hidden"): h.a("ask", text="Close")
     assert h.js("here().rcp.st") == "ok"; h.shot("36-confirmed")
     h.a("rcpMenu"); names = h.js("[...$('#sheet').querySelectorAll('.t')].map(e=>e.innerText.trim())"); print("the menu:", names); assert names[-1] == "Delete Recipe"; h.shot("37-recipe-menu"); h.go_back()
-    goes = {"Share": "cur().s=='export'&&X.ids.has('%s')" % i, "Export": "cur().s=='export'", "Trim Recording": "cur().s=='trim'", "Details": "cur().s=='details'", "Rename": "!!$('#rn')&&!$('#sheet').hidden", "Copy as Text": "/Copied/.test($('#toast').innerText)",
+    goes = {"Share": "cur().s=='export'&&X.ids.has('%s')" % i, "Export": "cur().s=='export'", "Trim Recording": "cur().s=='trim'", "Details": "cur().s=='details'", "Rename": "!!$('#rn')&&!$('#sheet').hidden", "Copy as Text": "$('#sheet').hidden",
             "Make Recipe Again": "/Make Recipe Again/.test($('#sheet').innerText)", "Delete Recording Only": "/Delete This Recording/.test($('#sheet').innerText)", "Delete Recipe": "/Delete This Recipe/.test($('#sheet').innerText)", "Go Back to the Previous Version": "$('#sheet').hidden"}
     for n in names:
         h.a("rcpMenu"); h.a("ask", text=n); h.see(goes[n])
+        if n.startswith("Copy") and not h.js("/Copied/.test($('#toast').innerText)"): time.sleep(7) # the phone shows its own message for a while
         for _ in range(3):
             if h.js("cur().s=='recipe'&&$('#sheet').hidden"): break
             h.go_back(); time.sleep(.5)

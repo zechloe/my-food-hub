@@ -364,7 +364,9 @@ p.js("S.limit={};S.def.meas='cups';nav=[{s:'home'}];write(S.E[0],1);draw();0"); 
 h = hand(p)
 for f in (people.food, people.groceries, people.wheel, people.eat):
     f(h)
-people.recipe(h, i); people.sorting(h, i); people.settings(h)
+people.recipe(h, i)
+h.home(); h.tap("#gq"); sh("input keyevent 279"); time.sleep(1); print("copied:", p.js("$('#gq').value.slice(0,60)")); assert "Serves" in p.js("$('#gq').value"), "Copy as Text should copy the recipe"; h.js("G='';draw();0")
+people.sorting(h, i); people.settings(h)
 p = again(); h = hand(p); people.kept(h)
 assert p.js("foods().some(f=>f.n=='Test tofu')&&E('%s').cat=='Potatoes'&&E('%s').rcp.st=='ok'" % (i, i)), "what was done by hand should stay"
 
