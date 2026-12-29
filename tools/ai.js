@@ -176,7 +176,7 @@ setInterval(() => { if (!document.hidden) catchUp(); }, 3e4);
 A.reAsk = v => { const e = here(), go2 = () => { remember(e); e.again = v; delete e.ans[v]; shut(); nav.pop(); draw(); write(e, 1); }; e.rcp.R.edited.length ? ask('Ask Again?', 'This makes the recipe again and replaces what you edited by hand. The current version is kept.', [['Ask Again', '', go2], ['Cancel', 'o', shut]]) : go2(); };
 A.listen2 = (v, b) => {
   const e = here(), q = qOf(b), l = e.tx[q.l], pc = e.ai === 'pc' || S.ai === 'pc' || !FH.hasKey('gem'), a = Math.max(0, l.t - 1), z = Math.min(e.dur, lend(l) + 1);
-  ask('Second Listen?', `Sends about ${Math.ceil(z - a)} seconds of sound to ${pc ? 'Whisper on your PC' : 'Gemini'} for another try. Nothing else is sent.`, [['Send It', '', async () => {
+  ask('Second Listen?', `Sends about ${Math.ceil(z - a)} seconds of sound to ${pc ? 'Whisper on your PC' : 'Gemini'} for another try${pc ? '' : ', with this question and your Kitchen Words'}. Nothing else is sent.`, [['Send It', '', async () => {
     shut(); if (pc && !pcAt()) return toast('Add your PC in AI settings first'); toast('Listening again…'); let heard = '', best = '', why = '';
     if (pc) { const r = await phoneAi({ what: 'pcclip', at: pcAt(), rec: e.id, from: a, to: z }); r.st === 200 ? heard = String(js(r.x)?.text || '').trim() : why = 'Your PC can’t be reached'; }
     else for (const m of [S.model2, S.model]) {
@@ -189,7 +189,7 @@ A.listen2 = (v, b) => {
 
 /* ---------- AI settings ---------- */
 function keyOn(k) { return FH.hasKey(k); }
-const GTOLD = 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone. This is only shown once.';
+const GTOLD = 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone, unless you press Second Listen, which sends a few seconds. This is only shown once.';
 A.aiKey = k => {
   const pc = k === 'pc', put = async () => {
     const v = $('#aik').value.trim(); if (!v) return toast('Paste the key first'); if (!FH.putKey(k, v)) return toast('That doesn’t look like a key'); shut(); draw(1); if (pc) return A.pcTest(); S.limit = {}; toast('Checking the key…');

@@ -55,6 +55,14 @@ final class Out {
         if (all != null) for (File f : all) f.delete();
     }
 
+    /** When the app opens: files from an earlier export go. The last hour's stay, because another app may still be reading them. */
+    static void old(Context c) {
+        WORK.execute(() -> {
+            File[] all = dir(c).listFiles();
+            if (all != null) for (File f : all) if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete();
+        });
+    }
+
     static String safe(String name) {
         String s = name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "").trim();
         return s.isEmpty() || s.startsWith(".") ? "File" + s : s;

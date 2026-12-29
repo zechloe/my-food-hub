@@ -110,7 +110,7 @@ function ptick(now) {
 }
 
 /* ---------- opening, coming back and the back button ---------- */
-window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return back(); return 'exit'; };
+window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return leave(); return 'exit'; };
 window.onShow = () => {
   allowed(); model(); watchModel(); sizes = JSON.parse(FH.sizes()); if (cur().s === 'hello') draw(1);
   if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp(); if (window.backIs?.()) redrawBack(); FH.driveAuto();

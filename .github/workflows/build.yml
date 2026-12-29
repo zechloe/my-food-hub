@@ -59,6 +59,14 @@ jobs:
       - run: bash tools/speech.sh
       - run: bash tools/mp3.sh
       - run: gradle :app:assembleDebug --console=plain
+      - name: Build the last release the same way, to update over it
+        run: |
+          T=$(git ls-remote --tags origin | sed 's#.*refs/tags/##' | grep -v '\^' | sort -V | tail -1); echo "$T"
+          git fetch -q --depth 1 origin tag "$T"
+          git worktree add ../old "$T"
+          cp -r app/libs ../old/app/ && cp -r app/src/main/cpp/lame ../old/app/src/main/cpp/
+          (cd ../old && gradle :app:assembleDebug --console=plain)
+          cp ../old/app/build/outputs/apk/debug/app-debug.apk old.apk
       - name: Let the emulator use the faster mode
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

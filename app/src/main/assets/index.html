@@ -295,7 +295,9 @@ const find = (L, text, q) => { if (!fold(q)) return L; const a = L.filter(x => h
 let nav = [{ s: 'home' }], H = { tab: 'recipes', q: '', sort: 'new', f: none(), sel: null };
 function none() { return { tags: [], cat: '', cui: '', eff: '', apps: [], fam: 0, st: [] }; }
 const cur = () => nav[nav.length - 1];
-const go = (s, o = {}) => { cur().y = $('#view').scrollTop; nav.push({ s, ...o }); draw(); };
+const typed = s => JSON.stringify(s === 'fe' ? FE : s === 'ge' ? GE : s === 'te' ? TE : s === 'edit' ? ED.L : 0);
+const leave = () => { const c = cur(); c.was !== undefined && c.was !== typed(c.s) ? ask('Leave Without Saving?', 'Your changes on this page will be lost.', [['Discard', '', () => { shut(); back(); }], ['Keep Editing', 'o', shut]]) : back(); };
+const go = (s, o = {}) => { cur().y = $('#view').scrollTop; nav.push({ s, ...o, ...(['fe', 'ge', 'te', 'edit'].includes(s) ? { was: typed(s) } : {}) }); draw(); };
 const back = () => { if (nav.length > 1) { if (['recipe', 'rec1'].includes(cur().s)) stopPlay(); nav.pop(); } draw(); };
 const V = {};
 function draw(keep) {
@@ -574,7 +576,7 @@ const addApps = (s, v) => { for (let x of v.split(',')) { x = x.trim(); if (!x) 
 const qOf = b => openQ(here()).find(q => q.id === b.closest('[data-q]').dataset.q);
 const selIds = () => [...H.sel], selKind = () => cur().s === 'archive' || H.tab === 'recordings' ? 'rec' : 'rcp';
 const A = {
-  back, shut, ask: v => asks[v]?.(), go: v => {  go(v); },
+  back: leave, shut, ask: v => asks[v]?.(), go: v => {  go(v); },
   tab: v => { H.tab = v; H.sel = null; draw(); }, new: () => { newSetup(); go('new'); },
   sort: () => menu([['Newest First', 'new'], ['Oldest First', 'old'], ['Name, A to Z', 'name'], ['Name, Z to A', 'za']].map(([t, k]) => [t + (H.sort === k ? '  ✓' : ''), () => { H.sort = k; shut(); draw(); }])),
   filter: () => { onShut = null; filterSheet(); onShut = () => draw(); }, fl: v => { const [k, x] = v.split('|'), f = H.f; ['cat', 'cui', 'eff'].includes(k) ? f[k] = f[k] === x ? '' : x : k === 'fam' ? f.fam = f.fam ? 0 : 1 : tog(f[k], x); const y = $('#sheet').scrollTop; filterSheet(); $('#sheet').scrollTop = y; }, flClear: () => { H.f = none(); shut(); },
@@ -587,10 +589,10 @@ const A = {
   selCat: () => { const i = selIds(); openCat(null, c => { i.forEach(id => E(id).cat = c); H.sel = null; setTimeout(() => draw(1)); }); },
   restore: v => { const [i, k] = v.split('|'); k === 'inv' || k === 'take' ? Object.assign(S[k].find(x => x.id === i), { del: 0, used: 0 }) : E(i)[k + 'Del'] = 0; draw(1); toast('Restored'); },
   purge: v => { const [i, k] = v.split('|'), f = S[k]?.find?.(x => x.id === i), e = E(i); ask('Delete Now?', `“${esc(f ? f.n : name(e))}” will be gone for good. This can’t be undone.`, [['Delete for Good', '', () => { if (f) { S[k] = S[k].filter(x => x !== f); shut(); return draw(1); } e[k + 'Del'] = 0; k === 'rcp' ? e.rcp = null : (dropSound(e), e.rec = null); if (!e.rcp && !e.rec) S.E = S.E.filter(x => x !== e); shut(); draw(1); }], ['Cancel', 'o', shut]]); },
-  rpause: () => { pauseRec(); lockDraw(); }, rresume: () => { if (R.pos < R.dur - .3) { const p = R.pos, was = R.play; R.play = 0; recBtns(); ask(`Record Over From ${clock(p)}?`, 'What you say next replaces the recording and the words from that spot, for as long as you talk.', [['Record Over', '', () => resumeRec(1)], ['Carry On From the End', 'o', () => resumeRec()], ['Cancel', 'x', shut]]); } else resumeRec(); lockDraw(); },
+  rpause: () => { pauseRec();  }, rresume: () => { if (R.pos < R.dur - .3) { const p = R.pos, was = R.play; R.play = 0; recBtns(); ask(`Record Over From ${clock(p)}?`, 'What you say next replaces the recording and the words from that spot, for as long as you talk.', [['Record Over', '', () => resumeRec(1)], ['Carry On From the End', 'o', () => resumeRec()], ['Cancel', 'x', shut]]); } else resumeRec();  },
   rplay: () => { if (R.play) R.play = 0; else { if (R.pos >= R.dur - .1) R.pos = 0; R.play = 1; } recBtns(); }, rback: () => { nav = nav.filter(n => n.s !== 'rec'); go('rec'); },
   rstop: () => { $('#lock').hidden = true; pauseRec(); R.play = 0; R.pos = R.dur; D = D || { title: '', cat: '', tags: [] }; nav = [{ s: 'home' }, { s: 'list' }, { s: 'rec' }, { s: 'save' }]; draw(); },
-  dCat: () => openCat(D.cat, c => { D.cat = c; setTimeout(() => draw(1)); }), dTags: () => openTags(D.tags, t => { D.tags = t; draw(1); }), saveRec: () => { const f = () => { if (keyOn('gem')) S.told = 1; saveRec(); D = null; }; S.told || !HAS.ai || !keyOn('gem') || R.setup.ai === 'pc' ? f() : ask('Your Words and Google', 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone. This is only shown once.', [['Use Gemini', '', () => { shut(); f(); }], ['PC Only', 'o', () => { S.ai = R.setup.ai = 'pc'; shut(); f(); }]]); }, keepRec: () => { nav.pop(); draw(); resumeRec(); },
+  dCat: () => openCat(D.cat, c => { D.cat = c; setTimeout(() => draw(1)); }), dTags: () => openTags(D.tags, t => { D.tags = t; draw(1); }), saveRec: () => { const f = () => { if (keyOn('gem')) S.told = 1; saveRec(); D = null; }; S.told || !HAS.ai || !keyOn('gem') || R.setup.ai === 'pc' ? f() : ask('Your Words and Google', 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone, unless you press Second Listen, which sends a few seconds. This is only shown once.', [['Use Gemini', '', () => { shut(); f(); }], ['PC Only', 'o', () => { S.ai = R.setup.ai = 'pc'; shut(); f(); }]]); }, keepRec: () => { nav.pop(); draw(); resumeRec(); },
   discard: () => ask('Discard This Recording?', `${clock(R.dur)} of recording and its words will be gone for good.`, [['Discard', '', () => { dropRec(); R = D = null; shut(); nav = [{ s: 'home' }, { s: 'list' }]; draw(); toast('Discarded'); }], ['Keep It', 'o', shut]]),
   pp: () => { const e = E(P?.id) || here(); player(e); if (P.on) { P.on = 0; P.end = null; pbtn(); } else { if (P.pos >= e.dur - .1) P.pos = 0; playAt(e, P.pos); } }, pjump: v => { P.end = null; P.pos = Math.max(0, Math.min(here().dur, P.pos + +v)); ppaint(1); }, pspeed: (v, b) => { P.sp = { 1: 1.25, 1.25: 1.5, 1.5: 2, 2: .75, .75: 1 }[P.sp]; b.textContent = P.sp + '×'; }, pskip: (v, b) => { P.skip ^= 1; b.classList.toggle('on', !!P.skip); toast(P.skip ? 'Skipping silence' : 'Playing everything'); }, prep: (v, b) => { P.rep ^= 1; b.classList.toggle('on', !!P.rep); toast(P.rep ? 'Repeat on' : 'Repeat off'); },
   word: (v, b) => { const e = here(); if (!hasRec(e)) return; const [i, j] = b.dataset.w.split('|'); player(e); P.end = null; P.pos = wAt(e.tx[i], +j) + .01; P.on ? ppaint() : playAt(e, P.pos); },
@@ -606,7 +608,7 @@ const A = {
   serve: v => { const e = here(), r = e.rcp.R, q = openQ(e).find(x => x.id === 'serves'), n = Math.max(1, (parseInt(r.serves.replace(/\D/g, '')) || 1) + +v); if (q) { e.ans.serves = String(n); applyAnswer(r, q, String(n)); } r.serves = String(n); r.edited.includes('serves') || r.edited.push('serves'); draw(1); },
   edit: v => { const e = here(); ED = { id: e.id, k: v, L: clone(e.rcp.R[v]) }; go('edit', { id: e.id }); }, edDel: v => { ED.L.splice(v, 1); draw(1); }, edUp: v => { v = +v; [ED.L[v - 1], ED.L[v]] = [ED.L[v], ED.L[v - 1]]; draw(1); }, edAdd: () => { const st = ED.k === 'steps', r = ED.k === 'ing' || ED.k === 'sea' ? { a: '', n: '', l: 0 } : { x: '', l: 0 }; st ? ED.L.push(r) : ED.L.unshift(r); draw(1); $('#view').scrollTop = st ? 1e6 : 0; const F1 = $$('#view [data-ed]'); (st ? F1[F1.length - 1] : F1[0])?.focus(); },
   edSave: () => { const e = E(ED.id), r = e.rcp.R; r[ED.k] = ED.L.filter(x => (x.n ?? x.x).trim()).map(x => 'a' in x && !x.a.trim() ? { ...x, a: e.idea ? '' : 'Not Said' } : x); r.edited.includes(ED.k) || r.edited.push(ED.k); const all = JSON.stringify([r.serves, r.ing, r.sea, r.tools, r.steps, r.notes]); r.qs.forEach(q => { if (!q.done && q.br && !all.includes(q.br)) { q.done = 1; } if (!q.done && q.miss && !missRows(e).length) q.done = 1; }); back(); toast('Saved'); },
-  rcpMenu: () => { const e = here(), r = e.rcp; menu([...(r?.R && !e.idea ? [['Make Recipe Again', () => { shut(); makeAgain(e); }]] : []), ...(r?.prev ? [['Go Back to the Previous Version', () => { const p = r.prev; e.rcp = { ...p, prev: { st: r.st, R: r.R } }; shut(); draw(); toast('Previous version is back'); }]] : []), ['Rename', A.rename], ...(r?.R ? [['Share', () => shareSheet('Share This Recipe', [['Copy as Text', '', () => A.copy()], ['PDF, Word or Plain Text', 'o', () => { shut(); newX('rcp', [e.id]); }], ['Cancel', 'x', shut]])], ['Copy as Text', () => A.copy()], ['Export', () => { shut(); newX('rcp', [e.id]); }]] : []), ...(hasRec(e) ? [...(HAS.trim ? [['Trim Recording', A.trim]] : []), ['Delete Recording Only', () => del([e.id], 'rec')]] : []), ['Details', () => { shut(); go('details', { id: e.id }); }], ['Delete Recipe', () => del([e.id], 'rcp')]]); },
+  rcpMenu: () => { const e = here(), r = e.rcp; menu([...(r?.R && !e.idea ? [['Make Recipe Again', () => { shut(); makeAgain(e); }]] : []), ...(r?.prev ? [['Go Back to the Previous Version', () => { const p = r.prev; e.rcp = { ...p, prev: { st: r.st, R: r.R } }; shut(); draw(); toast('Previous version is back'); }]] : []), ['Rename', A.rename], ...(r?.R ? [['Share', () => { shut(); newX('rcp', [e.id]); }], ['Copy as Text', () => A.copy()], ['Export', () => { shut(); newX('rcp', [e.id]); }]] : []), ...(hasRec(e) ? [...(HAS.trim ? [['Trim Recording', A.trim]] : []), ['Delete Recording Only', () => del([e.id], 'rec')]] : []), ['Details', () => { shut(); go('details', { id: e.id }); }], ['Delete Recipe', () => del([e.id], 'rcp')]]); },
   recMenu: () => { const e = here(); menu([['Rename', A.rename], ...(HAS.trim ? [['Trim', A.trim]] : []), ['Copy Transcript', () => A.copy(1)], ...(HAS.out ? [['Share', () => { shut(); newX('rec', [e.id]); }], ['Export', () => { shut(); newX('rec', [e.id]); }]] : []), ['Change Category', () => A.eCat()], ['Details', () => { shut(); go('details', { id: e.id }); }], ['Delete', () => del([e.id], 'rec')]]); },
   copy: tx => { const e = here(), t = tx ? txLines(e).join('\n') : asText(e); shut(); clip(t).then(() => toast('Copied'), () => ask('Copy as Text', `<textarea readonly style="min-height:240px">${esc(t)}</textarea>`, [['Close', '', shut]])); },
   trim: () => { const e = here(); shut(); stopPlay(); TR = { a: 0, b: Math.ceil(e.dur), copy: 1 }; go('trim', { id: e.id }); }, trCopy: () => { TR.copy ^= 1; draw(1); },
@@ -710,10 +712,10 @@ const blankFood = o => ({ id: '', n: '', loc: 'Fridge', cat: '', at: '', pr: 'Lo
 function putFood(more1) {
   const e = FE; e.n = cap(e.n.trim().replace(/\s+/g, ' ')); if (!e.n) return toast('Type the item first'); if (e.loc !== 'Other') e.at = '';
   const q = e.q.filter(p => p.n !== '' || p.u), none1 = q.length && q.every(p => p.n === 0);
-  const put = () => { const v = { n: e.n, loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store || guessStore(e.n + showQ(q)), note: e.note.trim(), q: q.filter(p => p.n !== 0 || q.length === 1).map(p => ({ ...p })), del: 0 }; if (e.id) { Object.assign(S.inv.find(x => x.id === e.id), v); updDone(e.id); } else S.inv.push({ id: uid(), ...v }); learn(v); if (more1) { FE = blankFood({ loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store }); draw(); $('#fn').focus(); toast(`Added ${v.n}`); } else { back(); toast(e.id ? 'Saved' : 'Added'); } };
+  const put = () => { const v = { n: e.n, loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store || guessStore(e.n + showQ(q)), note: e.note.trim(), q: q.filter(p => p.n !== 0 || q.length === 1).map(p => ({ ...p })), del: 0 }; if (e.id) { Object.assign(S.inv.find(x => x.id === e.id), v); updDone(e.id); } else S.inv.push({ id: uid(), ...v }); learn(v); if (more1) { FE = blankFood({ loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store }); cur().was = typed('fe'); draw(); $('#fn').focus(); toast(`Added ${v.n}`); } else { back(); toast(e.id ? 'Saved' : 'Added'); } };
   const twin = !e.id && foods().find(i => fold(i.n) === fold(e.n) && place(i) === place(e));
   if (none1 && e.id) return ask('All Used Up?', `“${esc(e.n)}” is at 0.`, [['Yes, Used Up', '', () => { shut(); A.feUsed(); }], ['Keep It at 0', 'o', () => { shut(); put(); }]]);
-  if (twin) return ask('Already in Your Inventory', `“${esc(twin.n)}” is in ${esc(place(twin))}, with ${esc(showQ(twin.q) || 'no quantity')}.`, [['Add to That One', '', () => { twin.q.push(...q); shut(); if (more1) { FE = blankFood({ loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store }); draw(); } else back(); toast('Added to it'); }], ['Keep Both', 'o', () => { shut(); put(); }]]);
+  if (twin) return ask('Already in Your Inventory', `“${esc(twin.n)}” is in ${esc(place(twin))}, with ${esc(showQ(twin.q) || 'no quantity')}.`, [['Add to That One', '', () => { twin.q.push(...q); shut(); if (more1) { FE = blankFood({ loc: e.loc, at: e.at, cat: e.cat, pr: e.pr, store: e.store }); cur().was = typed('fe'); draw(); } else back(); toast('Added to it'); }], ['Keep Both', 'o', () => { shut(); put(); }]]);
   put();
 }
 function readRows(rows) {
@@ -1066,7 +1068,7 @@ function ptick(now) {
 }
 
 /* ---------- opening, coming back and the back button ---------- */
-window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return back(); return 'exit'; };
+window.onBack = () => { if (!$('#sheet').hidden) return shut(); if (F.sel) return A.fSelOff(); if (H.sel) return A.selOff(); if (cur().s === 'hello') return A.helloDone(); if (nav.length > 1) return leave(); return 'exit'; };
 window.onShow = () => {
   allowed(); model(); watchModel(); sizes = JSON.parse(FH.sizes()); if (cur().s === 'hello') draw(1);
   if (!R) { const o = adopt(); if (o) draw(1); } if (R) sync(); finished(); catchUp(); if (window.backIs?.()) redrawBack(); FH.driveAuto();
@@ -1263,7 +1265,7 @@ setInterval(() => { if (!document.hidden) catchUp(); }, 3e4);
 A.reAsk = v => { const e = here(), go2 = () => { remember(e); e.again = v; delete e.ans[v]; shut(); nav.pop(); draw(); write(e, 1); }; e.rcp.R.edited.length ? ask('Ask Again?', 'This makes the recipe again and replaces what you edited by hand. The current version is kept.', [['Ask Again', '', go2], ['Cancel', 'o', shut]]) : go2(); };
 A.listen2 = (v, b) => {
   const e = here(), q = qOf(b), l = e.tx[q.l], pc = e.ai === 'pc' || S.ai === 'pc' || !FH.hasKey('gem'), a = Math.max(0, l.t - 1), z = Math.min(e.dur, lend(l) + 1);
-  ask('Second Listen?', `Sends about ${Math.ceil(z - a)} seconds of sound to ${pc ? 'Whisper on your PC' : 'Gemini'} for another try. Nothing else is sent.`, [['Send It', '', async () => {
+  ask('Second Listen?', `Sends about ${Math.ceil(z - a)} seconds of sound to ${pc ? 'Whisper on your PC' : 'Gemini'} for another try${pc ? '' : ', with this question and your Kitchen Words'}. Nothing else is sent.`, [['Send It', '', async () => {
     shut(); if (pc && !pcAt()) return toast('Add your PC in AI settings first'); toast('Listening again…'); let heard = '', best = '', why = '';
     if (pc) { const r = await phoneAi({ what: 'pcclip', at: pcAt(), rec: e.id, from: a, to: z }); r.st === 200 ? heard = String(js(r.x)?.text || '').trim() : why = 'Your PC can’t be reached'; }
     else for (const m of [S.model2, S.model]) {
@@ -1276,7 +1278,7 @@ A.listen2 = (v, b) => {
 
 /* ---------- AI settings ---------- */
 function keyOn(k) { return FH.hasKey(k); }
-const GTOLD = 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone. This is only shown once.';
+const GTOLD = 'Gemini writes your recipes and ideas for free, but Google may use that text to improve its products. Your sound stays on the phone, unless you press Second Listen, which sends a few seconds. This is only shown once.';
 A.aiKey = k => {
   const pc = k === 'pc', put = async () => {
     const v = $('#aik').value.trim(); if (!v) return toast('Paste the key first'); if (!FH.putKey(k, v)) return toast('That doesn’t look like a key'); shut(); draw(1); if (pc) return A.pcTest(); S.limit = {}; toast('Checking the key…');
@@ -1381,9 +1383,14 @@ window.onDrive = (op, ok, info) => {
 /* puts a backup back without touching anything that's on this phone */
 function merge(o) {
   o = { ...blank(), ...o }; const fresh = bare(); let n = 0;
-  const add = (k, same) => { for (const x of o[k]) if (!S[k].some(y => y.id === x.id || same(x, y))) { S[k].push(x); n++; } };
+  /* the same food made on two phones has two ids. Each one here answers for one in the backup, so two alike both come back */
+  const add = (k, same) => {
+    const ids = new Set(S[k].map(y => y.id)), its = new Set(o[k].map(x => x.id)), free = S[k].filter(y => !its.has(y.id)), rest = o[k].filter(x => !ids.has(x.id)), q = x => JSON.stringify([x.q, x.note]);
+    const left = rest.filter(x => { const i = free.findIndex(y => same(x, y) && q(x) === q(y)); if (i >= 0) free.splice(i, 1); return i < 0; });
+    for (const x of left) { const i = free.findIndex(y => same(x, y)); if (i >= 0) free.splice(i, 1); else { S[k].push(x); n++; } }
+  };
   if (fresh) S.take = []; add('E', () => 0); S.E.sort((a, b) => b.date - a.date); for (const e of S.E) if (e.rcp) delete e.rcp.busy;
-  add('inv', (x, y) => fold(x.n) === fold(y.n) && x.loc === y.loc && !!x.del === !!y.del); add('gro', (x, y) => fold(x.n) === fold(y.n)); add('take', (x, y) => fold(x.n) === fold(y.n));
+  add('inv', (x, y) => fold(x.n) === fold(y.n) && x.loc === y.loc && fold(x.at) === fold(y.at) && !!x.del === !!y.del); add('gro', (x, y) => fold(x.n) === fold(y.n)); add('take', (x, y) => fold(x.n) === fold(y.n));
   for (const k of ['icats', 'units', 'wheres', 'stores', 'apps', 'cats', 'words']) for (const x of o[k] || []) if (!S[k].some(y => fold(y) === fold(x))) S[k].push(x);
   for (const k of ['known', 'skip', 'food']) S[k] = k === 'food' ? Object.fromEntries(['p', 'g', 'v'].map(g => [g, [...new Set([...(S.food[g] || []), ...(o.food?.[g] || [])])]])) : { ...o[k], ...S[k] };
   if (fresh) for (const k of ['look', 'def', 'last', 'ai', 'model', 'model2', 'told', 'used']) if (o[k] !== undefined) S[k] = o[k];
