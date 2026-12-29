@@ -96,9 +96,10 @@ final class Speech extends Thread {
                 continue;
             }
             RecordService.refresh(c);
+            boolean look = Rec.now != null || model != null || busy(); // otherwise it sleeps until something wakes it
             synchronized (BELL) {
                 if (!rung) try {
-                    BELL.wait(5000);
+                    BELL.wait(look ? 5000 : 0);
                 } catch (InterruptedException ignored) {
                 }
                 rung = false;
@@ -260,7 +261,7 @@ final class Speech extends Thread {
     private void saved(String id, Rec made) throws IOException {
         JSONObject o = Rec.read(c, id);
         if (o == null || "done".equals(o.optString("st"))) return;
-        final Rec r = made != null ? made : Rec.open(c, id);
+        final Rec r = made != null ? made : Rec.open(c, id, false);
         if (r == null) {
             // the sound was already made small, and only the note about it is missing
             if (new File(Rec.dir(c), id + ".ogg").exists()) mark(id, o);

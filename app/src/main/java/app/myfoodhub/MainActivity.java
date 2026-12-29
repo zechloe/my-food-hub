@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
         store = new Store(this);
         if (player == null) player = new Player(getApplicationContext());
         recover(this);
+        Out.old(getApplicationContext());
         Speech.listener = id -> runOnUiThread(() -> run("window.onRec&&onRec(" + JSONObject.quote(id) + ")"));
         Drive.listener = (op, ok, info) -> runOnUiThread(() ->
                 run("window.onDrive&&onDrive(" + JSONObject.quote(op) + "," + ok + "," + JSONObject.quote(info) + ")"));
@@ -179,6 +180,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        Drive.later(getApplicationContext());
+    }
+
+    @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         run("window.onAllowed&&onAllowed()");
     }
@@ -221,7 +228,7 @@ public class MainActivity extends Activity {
             String id = f.getName().replace(".wav", "");
             JSONObject o = Rec.read(c, id);
             if (o != null && !"live".equals(o.optString("st"))) continue;
-            Rec r = Rec.open(c, id);
+            Rec r = Rec.open(c, id, true);
             if (r != null && (best == null || r.at > best.at)) best = r;
         }
         Rec.now = best;
@@ -495,7 +502,7 @@ public class MainActivity extends Activity {
                     .append(",\"pos\":").append(Rec.sec(pos)).append(",\"dur\":").append(Rec.sec(dur)).append(",\"at\":").append(r.at)
                     .append(",\"why\":\"").append(r.why).append("\",\"stop\":").append(RecordService.stopped).append(",\"w\":[");
             byte[] a = r.wave();
-            for (int i = Math.max(0, w); i < a.length; i++) s.append(i > Math.max(0, w) ? "," : "").append(a[i]);
+            for (int i = Math.max(0, w); i < a.length && a[i] != 0; i++) s.append(i > Math.max(0, w) ? "," : "").append(a[i]);
             s.append("],\"v\":").append(v);
             if (seen < 0) s.append(",\"setup\":").append(r.setup);
             if (v != seen) s.append(",\"lines\":").append(r.words.json(0));
@@ -516,6 +523,7 @@ public class MainActivity extends Activity {
             if (r == null) return;
             r.pause(getApplicationContext());
             r.words.dropEndPauses();
+            r.whole();
             Rec.put(r.wave, r.wave());
             r.write("words");
             Rec.now = null;

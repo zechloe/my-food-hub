@@ -66,9 +66,14 @@ window.onDrive = (op, ok, info) => {
 /* puts a backup back without touching anything that's on this phone */
 function merge(o) {
   o = { ...blank(), ...o }; const fresh = bare(); let n = 0;
-  const add = (k, same) => { for (const x of o[k]) if (!S[k].some(y => y.id === x.id || same(x, y))) { S[k].push(x); n++; } };
+  /* the same food made on two phones has two ids. Each one here answers for one in the backup, so two alike both come back */
+  const add = (k, same) => {
+    const ids = new Set(S[k].map(y => y.id)), its = new Set(o[k].map(x => x.id)), free = S[k].filter(y => !its.has(y.id)), rest = o[k].filter(x => !ids.has(x.id)), q = x => JSON.stringify([x.q, x.note]);
+    const left = rest.filter(x => { const i = free.findIndex(y => same(x, y) && q(x) === q(y)); if (i >= 0) free.splice(i, 1); return i < 0; });
+    for (const x of left) { const i = free.findIndex(y => same(x, y)); if (i >= 0) free.splice(i, 1); else { S[k].push(x); n++; } }
+  };
   if (fresh) S.take = []; add('E', () => 0); S.E.sort((a, b) => b.date - a.date); for (const e of S.E) if (e.rcp) delete e.rcp.busy;
-  add('inv', (x, y) => fold(x.n) === fold(y.n) && x.loc === y.loc && !!x.del === !!y.del); add('gro', (x, y) => fold(x.n) === fold(y.n)); add('take', (x, y) => fold(x.n) === fold(y.n));
+  add('inv', (x, y) => fold(x.n) === fold(y.n) && x.loc === y.loc && fold(x.at) === fold(y.at) && !!x.del === !!y.del); add('gro', (x, y) => fold(x.n) === fold(y.n)); add('take', (x, y) => fold(x.n) === fold(y.n));
   for (const k of ['icats', 'units', 'wheres', 'stores', 'apps', 'cats', 'words']) for (const x of o[k] || []) if (!S[k].some(y => fold(y) === fold(x))) S[k].push(x);
   for (const k of ['known', 'skip', 'food']) S[k] = k === 'food' ? Object.fromEntries(['p', 'g', 'v'].map(g => [g, [...new Set([...(S.food[g] || []), ...(o.food?.[g] || [])])]])) : { ...o[k], ...S[k] };
   if (fresh) for (const k of ['look', 'def', 'last', 'ai', 'model', 'model2', 'told', 'used']) if (o[k] !== undefined) S[k] = o[k];

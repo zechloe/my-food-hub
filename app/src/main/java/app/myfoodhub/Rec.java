@@ -57,6 +57,7 @@ final class Rec {
     private long over = -1;
     private Run run;
     private Thread thread;
+    private Thread reading; // the waveform of a recording that was cut off, read in the background
 
     Rec(Context c, String id) {
         this.id = id;
@@ -85,6 +86,7 @@ final class Rec {
     /** Records from the end, or over what is there from a chosen spot. */
     synchronized void start(Context c, double from) {
         if (on) return;
+        whole();
         boolean isOver = from >= 0 && from < sec(dur) - .3;
         words.settle();
         long p = isOver ? (long) (from * 10) * BLOCK : dur;
@@ -231,6 +233,35 @@ final class Rec {
         }
     }
 
+    /** Waits until the waveform is all there. */
+    void whole() {
+        Thread t = reading;
+        if (t == null) return;
+        try {
+            t.join();
+        } catch (InterruptedException ignored) {
+        }
+        reading = null;
+    }
+
+    /** Works out the waveform from the sound. */
+    private void hear(long n) {
+        try (RandomAccessFile f = new RandomAccessFile(sound, "r")) {
+            byte[] b = new byte[BLOCK * 600];
+            f.seek(HEAD);
+            byte[] one = new byte[BLOCK * 2];
+            for (int i = 0; i < n / BLOCK; ) {
+                int k = (int) Math.min(300, n / BLOCK - i);
+                f.readFully(b, 0, k * BLOCK * 2);
+                for (int j = 0; j < k; j++, i++) {
+                    System.arraycopy(b, j * BLOCK * 2, one, 0, one.length);
+                    amp(i, loud(one));
+                }
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
     static byte[] header(long samples) {
         int n = (int) (samples * 2);
         ByteBuffer h = ByteBuffer.allocate(HEAD).order(ByteOrder.LITTLE_ENDIAN);
@@ -270,7 +301,8 @@ final class Rec {
         }
     }
 
-    static JSONObject read(Context c, String id) {
+    /** Takes turns with put, for the same reason as Store. */
+    static synchronized JSONObject read(Context c, String id) {
         try {
             return new JSONObject(new String(new AtomicFile(new File(dir(c), clean(id) + ".json")).readFully(), StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
@@ -278,8 +310,8 @@ final class Rec {
         }
     }
 
-    /** Opens a recording that is on the phone but not finished. */
-    static Rec open(Context c, String id) {
+    /** Opens a recording that is on the phone but not finished. With soon, it doesn't wait for the waveform. */
+    static Rec open(Context c, String id, boolean soon) {
         JSONObject o = read(c, id);
         Rec r = new Rec(c, clean(id));
         if (!r.sound.exists()) return null;
@@ -309,13 +341,14 @@ final class Rec {
         }
         try (RandomAccessFile f = new RandomAccessFile(r.sound, "rw")) {
             f.write(header(n));
-            byte[] b = new byte[BLOCK * 2];
-            for (int i = 0; i < n / BLOCK; i++) {
-                f.readFully(b);
-                r.amp(i, loud(b));
-            }
         } catch (IOException e) {
             return null;
+        }
+        if (soon) {
+            r.reading = new Thread(() -> r.hear(n), "waveform");
+            r.reading.start();
+        } else {
+            r.hear(n);
         }
         return r;
     }

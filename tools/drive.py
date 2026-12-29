@@ -1,6 +1,7 @@
 """Drives the real app on the emulator through its page, with a computer voice. Used by phone-test.sh."""
 import json, re, subprocess, time, urllib.request
 import websocket
+import people
 
 A = "app.myfoodhub"
 def adb(*c):
@@ -58,11 +59,44 @@ def files():
 def note():
     return sh("dumpsys notification --noredact | grep -E 'pkg=%s|android.title|actions=|\\] \"' | head -20" % A)
 
+def screen(want):
+    """Where something with these words is on the phone's own screens."""
+    for _ in range(12):
+        sh("uiautomator dump /sdcard/u.xml"); u = sh("cat /sdcard/u.xml")
+        m = re.search(r'(?:text|resource-id)="(?:%s)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % want, u)
+        if m:
+            return (int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2
+        time.sleep(1)
+    raise AssertionError("no %s in %s" % (want, u[:2000]))
+def hand(p):
+    """A finger and a keyboard for the page. Real taps and real keys, through the phone."""
+    m = re.search(r"WebView\{\S+ \S+ \S+ (\d+),(\d+)-", sh("dumpsys activity top | grep 'webkit.WebView{'")); x0, y0 = int(m[1]), int(m[2]); d = p.js("devicePixelRatio")
+    def tap(x, y, long):
+        x, y = int(x0 + x * d), int(y0 + y * d); sh("input swipe %d %d %d %d 700" % (x, y, x, y) if long else "input tap %d %d" % (x, y))
+    def keys(t):
+        sh("input text '%s'" % t.replace(" ", "%s")); time.sleep(.5)
+    def back():
+        if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+            sh("input keyevent BACK"); time.sleep(.8) # that one only puts the keyboard away
+        sh("input keyevent BACK"); time.sleep(.5)
+    return people.Hand(p, tap, keys, back, shot)
+def opened(p=None):
+    sh("am start -W -n %s/.MainActivity" % A); time.sleep(2); return main_page()
+def again():
+    sh("am force-stop " + A); return opened()
+
+if __name__ != "__main__":
+    raise ImportError
 p = main_page()
 time.sleep(3)
 shot("01-first-open")
 assert p.js("cur().s") == "hello"
 print("permissions", p.js("FH.perms()"))
+# saying no to the microphone: it explains, and doesn't record
+sh("settings put secure show_ime_with_hard_keyboard 1")
+h = hand(p); h.a("helloDone"); h.see("cur().s=='home'"); h.a("new"); h.a("record"); time.sleep(2); shot("01b-asks-for-the-microphone")
+sh("input tap %d %d" % screen("[^\"]*permission_deny[^\"]*")); time.sleep(2); shot("01c-said-no")
+assert p.js("cur().s") == "hello" and not p.js("S.perm.mic") and p.js("R===null"); h.ok("saying no to the microphone")
 for x in ("RECORD_AUDIO", "POST_NOTIFICATIONS"):
     sh("pm grant %s android.permission.%s" % (A, x))
 p.js("onShow();A.helloDone()")
@@ -306,6 +340,7 @@ for k, v in have.items():
 p.js("A.bkNow()"); time.sleep(4); assert len(helper.DRIVE) == 8, "nothing goes up twice"
 print("jobs", sh("dumpsys jobscheduler | grep -E 'JOB #u0a[0-9]+/7[123]'"))
 print(sh("cmd jobscheduler run -f %s 71" % A))
+assert "/74" not in sh("dumpsys jobscheduler | grep 'JOB #u0a'"), "nothing should wait yet"
 p.js("S.E=S.E.filter(e=>e.id!='%s');nav=[{s:'home'}];draw()" % n)
 
 # closed and opened again, everything is still there
@@ -322,8 +357,59 @@ time.sleep(1); p.js("A.ask(0)")
 assert p.js("foods().length+storesNow().join()") == "1Costco,Test Store"
 p.js("loadXL()"); time.sleep(2); assert p.js("typeof XLSX") == "object"
 p.js("A.hub('settings')"); shot("15-settings"); p.js("$('#view').scrollTop=9999"); shot("16-settings-end")
+
+# by hand: every tool, with real taps and the real keyboard
+helper.MODE["gem"] = "ok"
+p.js("S.limit={};S.def.meas='cups';nav=[{s:'home'}];write(S.E[0],1);draw();0"); wait(p, "!S.E[0].rcp.busy&&S.E[0].rcp.st=='draft'&&openQ(S.E[0]).length>1", 60)
+h = hand(p)
+for f in (people.food, people.groceries, people.wheel, people.eat):
+    f(h)
+people.recipe(h, i)
+h.home(); h.tap("#gq"); sh("input keyevent 279"); time.sleep(1); print("copied:", p.js("$('#gq').value.slice(0,60)")); assert "Serves" in p.js("$('#gq').value"), "Copy as Text should copy the recipe"; h.js("G='';draw();0")
+people.sorting(h, i); people.settings(h)
+p = again(); h = hand(p); people.kept(h)
+assert p.js("foods().some(f=>f.n=='Test tofu')&&E('%s').cat=='Potatoes'&&E('%s').rcp.st=='ok'" % (i, i)), "what was done by hand should stay"
+
+# no internet at all
+sh("svc wifi disable"); sh("svc data disable"); time.sleep(4); p = again(); h = hand(p); shot("42-opens-with-no-internet")
+people.eat(h, False)
+h.home(); h.a("hub", "inv"); h.write("#fq", "tofu"); h.see("/Test tofu/.test($('#fres').innerText)")
+p.js("nav=[{s:'home'},{s:'settings'},{s:'backup'}];draw();0"); h.a("bkNow"); time.sleep(6); shot("43-backup-with-no-internet"); assert p.js("cur().s") == "backup"
+sh("svc wifi enable"); sh("svc data enable")
+for _ in range(40):
+    if "bytes from" in sh("ping -c 1 -W 2 10.0.2.2"): break
+    time.sleep(2)
+
+# a change later the same day goes to Drive too, and nothing goes up when nothing changed
+def today_backup():
+    return [json.loads(f[2]) for f in helper.DRIVE.values() if f[0].startswith("backup-") and not f[3]][-1]
+p = again(); h = hand(p); p.js("nav=[{s:'home'}];draw();A.hub('inv');0")
+p.js("for(const [at,n] of [['Test shelf',1],['Test drawer',1],['Test drawer',2]])S.inv.push({id:uid(),n:'Test rice',loc:'Other',at,cat:'',pr:'Low',store:'',note:'',q:[{n,u:'',s:''}],del:0});save();0")
+sh("input keyevent HOME"); time.sleep(3)
+print("jobs", sh("dumpsys jobscheduler | grep -E 'JOB #u0a[0-9]+/7[1234]'")); assert re.search(r"JOB #u0a\d+/74", sh("dumpsys jobscheduler | grep 'JOB #u0a'")), "leaving the app should plan a backup"
+print(sh("cmd jobscheduler run -f %s 74" % A))
+for _ in range(60):
+    if sum(f["n"] == "Test rice" for f in today_backup()["inv"]) == 3: break
+    time.sleep(1)
+assert sum(f["n"] == "Test rice" for f in today_backup()["inv"]) == 3, "the change should be in Drive the same day"
+assert len([1 for f in helper.DRIVE.values() if f[0].startswith("backup-") and not f[3]]) == 1, "it replaces today's file"
+sent = len(helper.SENT); sh("cmd jobscheduler run -f %s 71" % A); time.sleep(8); assert len(helper.SENT) == sent, "nothing changed, so nothing goes up"
+print("same day: sent", sent, "times in all")
+
+# files from an old export go when the app opens, and new ones stay
+sh("run-as %s sh -c 'mkdir -p cache/out; echo x > cache/out/old.txt; echo x > cache/out/new.txt; touch -t 202601010000 cache/out/old.txt'" % A)
+p = again(); time.sleep(1); print("export files", made()); assert "old.txt" not in made() and "new.txt" in made()
+
+# a recording of an hour that was cut off: the app opens without waiting for its waveform
+sh("am force-stop " + A); sh("run-as %s dd if=/dev/zero of=files/rec/longone.wav bs=1048576 count=110" % A)
+t = sh("am start -W -n %s/.MainActivity" % A); print("opening with an hour cut off:", re.findall(r"TotalTime: \d+", t)); p = main_page()
+wait(p, "R&&R.id=='longone'", 10); wait(p, "R.wave.length>=Math.floor(R.dur*10)-1", 60); print("its length", p.js("R.dur"), "waveform", p.js("R.wave.length")); shot("44-an-hour-came-back")
+p.js("shut();FH.recDiscard();R=null;D=null;nav=[{s:'home'}];draw();0"); time.sleep(1); assert "longone" not in files()
+
+p.js("nav=[{s:'home'},{s:'settings'},{s:'backup'}];draw();0"); was = p.js("S.bk"); p.js("A.bkNow();0"); wait(p, "S.bk>%s" % was, 60); time.sleep(1)
+want = json.loads(p.js("JSON.stringify([S.E.length,S.E.filter(e=>e.rec).length,S.inv.length,S.gro.length])")); print("before the new phone", want)
 # deleting for good removes the sound too
-p.js("S.E[0].recDel=Date.now();A.purge(S.E[0].id+'|rec');A.ask(0)"); time.sleep(1)
+p.js("nav=[{s:'home'}];draw();E('%s').recDel=Date.now();A.purge('%s|rec');A.ask(0)" % (i, i)); time.sleep(1)
 assert i not in files(), "the sound should be deleted"
 sh("input keyevent HOME"); time.sleep(2); sh("input swipe 540 1900 540 400 200"); time.sleep(2); shot("17-app-icon")
 
@@ -333,9 +419,18 @@ sh("run-as %s sh -c 'mkdir -p files; echo http://10.0.2.2:8765 > files/drive.txt
 sh("am start -W -n %s/.MainActivity" % A); p = main_page(); time.sleep(2)
 assert p.js("S.E.length+S.inv.length") == 0
 p.js("S.hi=1;nav=[{s:'home'},{s:'settings'},{s:'backup'}];draw();A.bkIn()"); wait(p, "/Restore Your Backup/.test($('#sheet').textContent)", 30); shot("18-restore")
-p.js("A.ask(0)"); wait(p, "S.E.length==3&&!S.sim.get", 90); time.sleep(1); shot("19-restored")
+p.js("A.ask(0)"); wait(p, "S.E.length==%d&&!S.sim.get" % want[0], 90); time.sleep(1); shot("19-restored")
 print("back", p.js("JSON.stringify([S.E.map(e=>[name(e),e.dur,size(e)]),S.take.length,hasKey=FH.hasKey('gem')])"), files())
-assert files().count(".ogg") == 3 and files().count(".wave") == 3
-assert p.js("FH.play(S.E[0].id,1,1)"); time.sleep(1); assert p.js("FH.playing()") > 1; p.js("FH.hush()")
-assert p.js("S.E[0].tx.length>0&&S.E.some(e=>e.rcp&&e.rcp.R)")
+assert files().count(".ogg") == want[1] and files().count(".wave") == want[1]
+assert p.js("S.inv.length") == want[2] and p.js("S.inv.filter(f=>f.n=='Test rice').length") == 3, "foods with the same name all come back"
+assert p.js("palNow()") == "Blueberry and Cream"
+x = p.js("S.E.find(e=>e.rec).id"); assert p.js("FH.play('%s',1,1)" % x); time.sleep(1); assert p.js("FH.playing()") > 1; p.js("FH.hush()")
+assert p.js("E('%s').tx.length>0&&S.E.some(e=>e.rcp&&e.rcp.R)" % x)
 assert len([1 for f in helper.DRIVE.values() if f[0].startswith("backup-")]) <= 2
+
+# with nothing to do, the part that writes words sleeps until it is needed
+sh("input keyevent HOME"); time.sleep(8); pid = sh("pidof " + A)
+def woke():
+    return re.findall(r"speech|\d+", sh("run-as %s sh -c 'for t in /proc/%s/task/*; do if grep -qx speech $t/comm; then cat $t/comm; grep ^voluntary $t/status; fi; done'" % (A, pid)))
+a = woke(); time.sleep(14); b = woke(); print("speech part woke", a, b); assert a and a == b, "it should sleep"
+print("BY HAND:", "; ".join(h.done))

@@ -8,3 +8,7 @@ app/libs/
 screens/
 app/src/main/cpp/lame/
 app/.cxx/
+old.apk
+test.wav
+sound.mp3
+__pycache__/

@@ -9,7 +9,7 @@ RECIPE = {"name": "Test pasta", "ing": [{"a": "2 cups", "n": "pasta", "line": 0}
 IDEAS = {"ideas": [{"name": "Test noodles %d" % i, "idea": "A plain test sentence.", "cuisine": "Korean", "effort": "Low", "foods": ["tofu", "noodles"]} for i in range(1, 6)]}
 
 # a very small Google Drive: id -> [name, parent, bytes, trashed]
-DRIVE, SESSION, CUT = {}, {}, []
+DRIVE, SESSION, CUT, SENT = {}, {}, [], []
 
 class H(BaseHTTPRequestHandler):
     def drive(self, body=b""):
@@ -18,7 +18,7 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer TEST-token":
             return self.out(401, {})
         def new(name, parent, b):
-            i = "id%d" % (len(DRIVE) + 1); DRIVE[i] = [name, parent, b, False]; return self.out(200, {"id": i})
+            i = "id%d" % (len(DRIVE) + 1); SENT.append(i); DRIVE[i] = [name, parent, b, False]; return self.out(200, {"id": i})
         if u.path.startswith("/session/"):
             s = SESSION[u.path]; m = re.match(r"bytes (?:(\d+)-(\d+)|\*)/(\d+)", self.headers["Content-Range"]); size = int(m[3])
             if m[1]:
@@ -35,7 +35,7 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {"user": {"emailAddress": "name@mail.test"}})
         if u.path.startswith("/upload/"):
             if how == "PATCH":
-                DRIVE[one][2] = body; DRIVE[one] = DRIVE.pop(one); return self.out(200, {"id": one})
+                SENT.append(one); DRIVE[one][2] = body; DRIVE[one] = DRIVE.pop(one); return self.out(200, {"id": one})
             if q["uploadType"] == "resumable":
                 j = json.loads(body); k = "/session/%d" % len(SESSION); SESSION[k] = [j["name"], j["parents"][0], b""]
                 self.send_response(200); self.send_header("Location", "http://%s%s" % (self.headers["Host"], k)); self.send_header("Content-Length", "0"); self.end_headers(); return

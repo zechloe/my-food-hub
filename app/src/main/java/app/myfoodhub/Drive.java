@@ -208,7 +208,7 @@ final class Drive {
     static boolean quietly(Context c) {
         SharedPreferences p = prefs(c);
         if (!p.getBoolean("on", false) || !p.getBoolean("synced", false)) return true;
-        if (today().equals(p.getString("day", "")) && (!wifi(c) || waiting(c) == 0 && wanted(p).isEmpty())) return true;
+        if (today().equals(p.getString("day", "")) && !changed(c, p) && (!wifi(c) || waiting(c) == 0 && wanted(p).isEmpty())) return true;
         String t = "TEST-token";
         if (test(c) == null) try {
             AuthorizationResult r = Tasks.await(Identity.getAuthorizationClient(c).authorize(ask()), 60, TimeUnit.SECONDS);
@@ -229,12 +229,37 @@ final class Drive {
         }
     }
 
+    /** Whether something is different from what is in today's backup. A big file waits for Wi-Fi. */
+    private static boolean changed(Context c, SharedPreferences p) {
+        try {
+            byte[] b = state(c);
+            return b != null && !sum(b).equals(p.getString("sent", "")) && (b.length < 1_000_000 || wifi(c));
+        } catch (JSONException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static String sum(byte[] b) {
+        java.util.zip.CRC32 z = new java.util.zip.CRC32();
+        z.update(b);
+        return b.length + "-" + z.getValue();
+    }
+
+    /** Ten minutes after leaving the app, what changed goes to Drive. Opening and leaving again starts the ten minutes over. */
+    static void later(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("on", false) || !p.getBoolean("synced", false)) return;
+        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(74, new ComponentName(c, BackupJob.class))
+                .setMinimumLatency(600_000).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+    }
+
     static void schedule(Context c, boolean soon) {
         JobScheduler s = c.getSystemService(JobScheduler.class);
         if (!prefs(c).getBoolean("on", false)) {
             s.cancel(71);
             s.cancel(72);
             s.cancel(73);
+            s.cancel(74);
             return;
         }
         ComponentName me = new ComponentName(c, BackupJob.class);
@@ -276,7 +301,7 @@ final class Drive {
     }
 
     static void off(Context c) {
-        prefs(c).edit().putBoolean("on", false).putBoolean("synced", false).putString("email", "").putLong("fail", 0).putString("day", "").apply();
+        prefs(c).edit().putBoolean("on", false).putBoolean("synced", false).putString("email", "").putLong("fail", 0).putString("day", "").putString("sent", "").apply();
         schedule(c, false);
     }
 
@@ -328,12 +353,13 @@ final class Drive {
         byte[] state = state(c);
         String folder = folder(true);
         Map<String, String> there = files(folder);
-        if (state != null && (byHand || !today().equals(p.getString("day", "")))) {
+        if (state != null && (byHand || !today().equals(p.getString("day", "")) || changed(c, p))) {
             String mine = p.getString("me", "");
             if (mine.isEmpty()) p.edit().putString("me", mine = Integer.toString((int) (Math.random() * 1e6) + 1000000, 36)).apply();
             String name = "backup-" + today() + "-" + mine + ".json"; // so two phones never write over each other
             if (there.containsKey(name)) request("PATCH", up + "/" + there.get(name) + "?uploadType=media", "application/json", state);
             else there.put(name, create(folder, name, "application/json", state));
+            p.edit().putString("sent", sum(state)).apply();
             List<String> old = new ArrayList<>();
             for (String n : backups(there)) if (n.endsWith("-" + mine + ".json")) old.add(n);
             for (int i = 0; i < old.size() - KEEP; i++) {
