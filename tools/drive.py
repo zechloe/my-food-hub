@@ -63,7 +63,7 @@ def screen(want):
     """Where something with these words is on the phone's own screens."""
     for _ in range(12):
         sh("uiautomator dump /sdcard/u.xml"); u = sh("cat /sdcard/u.xml")
-        m = re.search(r'text="(?:%s)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % want, u)
+        m = re.search(r'(?:text|resource-id)="(?:%s)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % want, u)
         if m:
             return (int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2
         time.sleep(1)
@@ -95,7 +95,7 @@ print("permissions", p.js("FH.perms()"))
 # saying no to the microphone: it explains, and doesn't record
 sh("settings put secure show_ime_with_hard_keyboard 1")
 h = hand(p); h.a("helloDone"); h.see("cur().s=='home'"); h.a("new"); h.a("record"); time.sleep(2); shot("01b-asks-for-the-microphone")
-sh("input tap %d %d" % screen("Don.t allow|Don&#8217;t allow|Deny")); time.sleep(2); shot("01c-said-no")
+sh("input tap %d %d" % screen("[^\"]*permission_deny[^\"]*")); time.sleep(2); shot("01c-said-no")
 assert p.js("cur().s") == "hello" and not p.js("S.perm.mic") and p.js("R===null"); h.ok("saying no to the microphone")
 for x in ("RECORD_AUDIO", "POST_NOTIFICATIONS"):
     sh("pm grant %s android.permission.%s" % (A, x))
